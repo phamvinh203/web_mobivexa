@@ -26,8 +26,8 @@ import MenuIcon from '@mui/icons-material/Menu'
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded'
 import { toast } from 'react-toastify'
 import { useAuth } from '../../context/AuthContext'
+import { useCategories } from '../../hooks/useCategories'
 import { ACCOUNT_NAV_ITEMS } from '../../config/accountNav'
-import { CATEGORIES } from '../../mocks/categories'
 import { HEADER_HEIGHT } from '../../config/layout'
 import { BRAND } from '../../config/brand'
 import Logo from './Logo'
@@ -46,6 +46,9 @@ export default function Header() {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
   const [searchValue, setSearchValue] = useState('')
   const { user, signOut } = useAuth()
+  // Chỉ dùng trong Drawer mobile, mà Drawer không mount con khi đóng — nên đừng
+  // gọi API trên mọi route chỉ để không ai đọc tới.
+  const { categories } = useCategories({ enabled: mobileOpen })
   const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null)
 
   const handleLogout = () => {
@@ -213,8 +216,8 @@ export default function Header() {
       <Drawer anchor="left" open={mobileOpen} onClose={() => setMobileOpen(false)}>
         <Box sx={{ width: 260 }} role="presentation" onClick={() => setMobileOpen(false)}>
           <List>
-            {CATEGORIES.map((category) => (
-              <ListItemButton key={category.id} component={RouterLink} to={`/danh-muc/${category.id}`}>
+            {categories.map((category) => (
+              <ListItemButton key={category.id} component={RouterLink} to={`/danh-muc/${category.slug}`}>
                 <ListItemText primary={category.name} />
               </ListItemButton>
             ))}

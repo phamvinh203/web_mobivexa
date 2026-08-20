@@ -1,47 +1,42 @@
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
-import FormGroup from '@mui/material/FormGroup'
+import RadioGroup from '@mui/material/RadioGroup'
 import FormControlLabel from '@mui/material/FormControlLabel'
-import Checkbox from '@mui/material/Checkbox'
+import Radio from '@mui/material/Radio'
 import Button from '@mui/material/Button'
 import Divider from '@mui/material/Divider'
-import { CATEGORIES } from '../../mocks/categories'
-
-export interface PriceRange {
-  id: string
-  label: string
-  min: number
-  max: number | null
-}
-
-export const PRICE_RANGES: PriceRange[] = [
-  { id: 'under-5', label: 'Dưới 5 triệu', min: 0, max: 5000000 },
-  { id: '5-10', label: '5 - 10 triệu', min: 5000000, max: 10000000 },
-  { id: '10-20', label: '10 - 20 triệu', min: 10000000, max: 20000000 },
-  { id: '20-30', label: '20 - 30 triệu', min: 20000000, max: 30000000 },
-  { id: 'over-30', label: 'Trên 30 triệu', min: 30000000, max: null },
-]
+import Skeleton from '@mui/material/Skeleton'
+import type { Category } from '../../services/Category/CategoryTypes'
+import { PRICE_RANGES } from '../../config/priceRanges'
 
 interface ProductFilterSidebarProps {
-  selectedCategories: string[]
-  onToggleCategory: (id: string) => void
-  selectedPriceRanges: string[]
-  onTogglePriceRange: (id: string) => void
+  categories: Category[]
+  categoriesLoading?: boolean
+  /** slug danh mục, chuỗi rỗng = tất cả */
+  selectedCategory: string
+  onCategoryChange: (slug: string) => void
+  /** id khoảng giá, chuỗi rỗng = tất cả */
+  selectedPriceRange: string
+  onPriceRangeChange: (id: string) => void
   onClear: () => void
 }
 
 export default function ProductFilterSidebar({
-  selectedCategories,
-  onToggleCategory,
-  selectedPriceRanges,
-  onTogglePriceRange,
+  categories,
+  categoriesLoading = false,
+  selectedCategory,
+  onCategoryChange,
+  selectedPriceRange,
+  onPriceRangeChange,
   onClear,
 }: ProductFilterSidebarProps) {
+  const hasFilter = selectedCategory !== '' || selectedPriceRange !== ''
+
   return (
     <Box>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
         <Typography sx={{ fontWeight: 800 }}>Bộ lọc</Typography>
-        <Button size="small" onClick={onClear}>
+        <Button size="small" onClick={onClear} disabled={!hasFilter}>
           Xóa lọc
         </Button>
       </Box>
@@ -51,42 +46,43 @@ export default function ProductFilterSidebar({
       <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
         Danh mục
       </Typography>
-      <FormGroup>
-        {CATEGORIES.map((category) => (
-          <FormControlLabel
-            key={category.id}
-            control={
-              <Checkbox
-                size="small"
-                checked={selectedCategories.includes(category.id)}
-                onChange={() => onToggleCategory(category.id)}
-              />
-            }
-            label={category.name}
-          />
-        ))}
-      </FormGroup>
+      {categoriesLoading ? (
+        <Box sx={{ pl: 1 }}>
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} width="70%" height={32} />
+          ))}
+        </Box>
+      ) : (
+        // BE lọc theo MỘT slug danh mục nên đây là radio, không phải checkbox
+        <RadioGroup value={selectedCategory} onChange={(e) => onCategoryChange(e.target.value)}>
+          <FormControlLabel value="" control={<Radio size="small" />} label="Tất cả" />
+          {categories.map((category) => (
+            <FormControlLabel
+              key={category.id}
+              value={category.slug}
+              control={<Radio size="small" />}
+              label={category.name}
+            />
+          ))}
+        </RadioGroup>
+      )}
 
       <Divider sx={{ my: 1.5 }} />
 
       <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
         Khoảng giá
       </Typography>
-      <FormGroup>
+      <RadioGroup value={selectedPriceRange} onChange={(e) => onPriceRangeChange(e.target.value)}>
+        <FormControlLabel value="" control={<Radio size="small" />} label="Tất cả" />
         {PRICE_RANGES.map((range) => (
           <FormControlLabel
             key={range.id}
-            control={
-              <Checkbox
-                size="small"
-                checked={selectedPriceRanges.includes(range.id)}
-                onChange={() => onTogglePriceRange(range.id)}
-              />
-            }
+            value={range.id}
+            control={<Radio size="small" />}
             label={range.label}
           />
         ))}
-      </FormGroup>
+      </RadioGroup>
     </Box>
   )
 }

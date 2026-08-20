@@ -29,8 +29,8 @@ export default function AppRouter() {
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/san-pham" element={<ProductListPage />} />
-        <Route path="/san-pham/:productId" element={<ProductDetailPage />} />
-        <Route path="/danh-muc/:categoryId" element={<ProductListPage />} />
+        <Route path="/san-pham/:slug" element={<ProductDetailPage />} />
+        <Route path="/danh-muc/:categorySlug" element={<ProductListPage />} />
         {/* Giỏ hàng để công khai: khách vãng lai vẫn xem được, chặn ở bước thanh toán */}
         <Route path="/gio-hang" element={<CartPage />} />
         <Route path="/gioi-thieu" element={<AboutPage />} />

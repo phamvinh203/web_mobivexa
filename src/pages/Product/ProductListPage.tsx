@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
-import { useParams, useSearchParams, Link as RouterLink } from 'react-router-dom'
+import { useState } from 'react'
+import { useNavigate, useParams, useSearchParams, Link as RouterLink } from 'react-router-dom'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import Box from '@mui/material/Box'
 import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
@@ -11,91 +12,109 @@ import MenuItem from '@mui/material/MenuItem'
 import FormControl from '@mui/material/FormControl'
 import Button from '@mui/material/Button'
 import Drawer from '@mui/material/Drawer'
+import Pagination from '@mui/material/Pagination'
 import FilterListRoundedIcon from '@mui/icons-material/FilterListRounded'
-import ProductCard from '../../components/Product/ProductCard'
-import ProductFilterSidebar, { PRICE_RANGES } from '../../components/Product/ProductFilterSidebar'
-import { PRODUCTS } from '../../mocks/products'
-import { CATEGORIES } from '../../mocks/categories'
+import ProductGrid from '../../components/Product/ProductGrid'
+import ProductFilterSidebar from '../../components/Product/ProductFilterSidebar'
+import { getProducts, productKeys } from '../../services/Product/ProductService'
+import type { ProductListQuery, ProductSort } from '../../services/Product/ProductTypes'
+import { useCategories } from '../../hooks/useCategories'
+import { PRICE_RANGES } from '../../config/priceRanges'
 
-type SortKey = 'popular' | 'bestseller' | 'price-asc' | 'price-desc' | 'newest'
-
-const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: 'popular', label: 'Phổ biến' },
-  { value: 'bestseller', label: 'Bán chạy nhất' },
-  { value: 'price-asc', label: 'Giá: Thấp đến cao' },
-  { value: 'price-desc', label: 'Giá: Cao đến thấp' },
+/**
+ * BE chỉ hỗ trợ 4 kiểu sắp xếp (resolveSort trong product.service.ts).
+ * "Phổ biến" và "Bán chạy" của bản mock không làm được vì schema chưa có
+ * soldCount; sắp theo giá cũng không, vì giá nằm ở bảng variant.
+ */
+const SORT_OPTIONS: { value: ProductSort; label: string }[] = [
   { value: 'newest', label: 'Mới nhất' },
+  { value: 'oldest', label: 'Cũ nhất' },
+  { value: 'name_asc', label: 'Tên A → Z' },
+  { value: 'name_desc', label: 'Tên Z → A' },
 ]
 
 const PAGE_SIZE = 12
 
 export default function ProductListPage() {
-  const { categoryId } = useParams<{ categoryId?: string }>()
-  const currentCategory = CATEGORIES.find((c) => c.id === categoryId)
-  const [searchParams] = useSearchParams()
-  const searchQuery = searchParams.get('q')?.trim().toLowerCase() ?? ''
-
-  const [selectedCategories, setSelectedCategories] = useState<string[]>(categoryId ? [categoryId] : [])
-  const [selectedPriceRanges, setSelectedPriceRanges] = useState<string[]>([])
-  const [sortKey, setSortKey] = useState<SortKey>('popular')
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  const { categorySlug } = useParams<{ categorySlug?: string }>()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false)
 
-  const toggleCategory = (id: string) => {
-    setSelectedCategories((prev) => (prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]))
-    setVisibleCount(PAGE_SIZE)
+  // Bộ lọc nằm trên URL: quay lại / chia sẻ link đều giữ đúng kết quả
+  const search = searchParams.get('q')?.trim() ?? ''
+  const priceRangeId = searchParams.get('price') ?? ''
+  const sort = (searchParams.get('sort') as ProductSort | null) ?? 'newest'
+  const page = Math.max(1, Number(searchParams.get('page')) || 1)
+  // Vào qua /danh-muc/:categorySlug thì danh mục do route quyết định
+  const category = categorySlug ?? searchParams.get('category') ?? ''
+
+  const { categories, isPending: categoriesPending } = useCategories()
+  const currentCategory = categories.find((c) => c.slug === category)
+
+  const priceRange = PRICE_RANGES.find((r) => r.id === priceRangeId)
+  const query: ProductListQuery = {
+    page,
+    limit: PAGE_SIZE,
+    sort,
+    ...(search && { search }),
+    ...(category && { category }),
+    ...(priceRange && {
+      minPrice: priceRange.min,
+      ...(priceRange.max !== null && { maxPrice: priceRange.max }),
+    }),
   }
-  const togglePriceRange = (id: string) => {
-    setSelectedPriceRanges((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]))
-    setVisibleCount(PAGE_SIZE)
+
+  const { data, isPending, isError, refetch } = useQuery({
+    queryKey: productKeys.list(query),
+    queryFn: () => getProducts(query),
+    // Đổi trang/bộ lọc thì giữ lưới cũ thay vì đập về 12 skeleton
+    placeholderData: keepPreviousData,
+  })
+
+  const products = data?.products ?? []
+  const pagination = data?.pagination
+
+  // Đổi bộ lọc thì về trang 1, không thì dễ rơi vào trang trống.
+  // Riêng nút phân trang truyền resetPage: false để giữ nguyên số trang vừa chọn.
+  const patchParams = (patch: Record<string, string>, { resetPage = true } = {}) => {
+    const next = new URLSearchParams(searchParams)
+    Object.entries(patch).forEach(([key, value]) => {
+      if (value) next.set(key, value)
+      else next.delete(key)
+    })
+    if (resetPage) next.delete('page')
+    setSearchParams(next)
   }
+
+  const handleCategoryChange = (slug: string) => {
+    setMobileFilterOpen(false)
+    // Đang ở /danh-muc/:slug mà đổi danh mục thì phải đổi luôn URL, không thì
+    // route ghi đè lựa chọn mới
+    if (categorySlug !== undefined) {
+      navigate(slug ? `/danh-muc/${slug}` : '/san-pham')
+      return
+    }
+    patchParams({ category: slug })
+  }
+
   const clearFilters = () => {
-    setSelectedCategories([])
-    setSelectedPriceRanges([])
-    setVisibleCount(PAGE_SIZE)
+    setMobileFilterOpen(false)
+    if (categorySlug !== undefined) {
+      navigate('/san-pham')
+      return
+    }
+    patchParams({ category: '', price: '' })
   }
-
-  const filtered = useMemo(() => {
-    let list = PRODUCTS
-    if (searchQuery) {
-      list = list.filter((p) => p.name.toLowerCase().includes(searchQuery))
-    }
-    if (selectedCategories.length > 0) {
-      list = list.filter((p) => selectedCategories.includes(p.category))
-    }
-    if (selectedPriceRanges.length > 0) {
-      const ranges = PRICE_RANGES.filter((r) => selectedPriceRanges.includes(r.id))
-      list = list.filter((p) => ranges.some((r) => p.price >= r.min && (r.max === null || p.price < r.max)))
-    }
-
-    const sorted = [...list]
-    switch (sortKey) {
-      case 'bestseller':
-        sorted.sort((a, b) => b.soldCount - a.soldCount)
-        break
-      case 'price-asc':
-        sorted.sort((a, b) => a.price - b.price)
-        break
-      case 'price-desc':
-        sorted.sort((a, b) => b.price - a.price)
-        break
-      case 'newest':
-        sorted.sort((a, b) => (b.badge === 'new' ? 1 : 0) - (a.badge === 'new' ? 1 : 0))
-        break
-      default:
-        break
-    }
-    return sorted
-  }, [searchQuery, selectedCategories, selectedPriceRanges, sortKey])
-
-  const visibleProducts = filtered.slice(0, visibleCount)
 
   const filterSidebar = (
     <ProductFilterSidebar
-      selectedCategories={selectedCategories}
-      onToggleCategory={toggleCategory}
-      selectedPriceRanges={selectedPriceRanges}
-      onTogglePriceRange={togglePriceRange}
+      categories={categories}
+      categoriesLoading={categoriesPending}
+      selectedCategory={category}
+      onCategoryChange={handleCategoryChange}
+      selectedPriceRange={priceRangeId}
+      onPriceRangeChange={(id) => patchParams({ price: id })}
       onClear={clearFilters}
     />
   )
@@ -113,7 +132,11 @@ export default function ProductListPage() {
       </Breadcrumbs>
 
       <Typography variant="h4" sx={{ fontWeight: 800, mb: 3 }}>
-        {searchQuery ? `Kết quả tìm kiếm cho "${searchParams.get('q')}"` : currentCategory ? currentCategory.name : 'Tất cả sản phẩm'}
+        {search
+          ? `Kết quả tìm kiếm cho "${search}"`
+          : currentCategory
+            ? currentCategory.name
+            : 'Tất cả sản phẩm'}
       </Typography>
 
       <Box sx={{ display: 'flex', gap: 4, alignItems: 'flex-start' }}>
@@ -121,7 +144,9 @@ export default function ProductListPage() {
 
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, gap: 2, flexWrap: 'wrap' }}>
-            <Typography sx={{ color: 'text.secondary' }}>{filtered.length} sản phẩm</Typography>
+            <Typography sx={{ color: 'text.secondary' }}>
+              {isPending ? 'Đang tải...' : `${pagination?.total ?? 0} sản phẩm`}
+            </Typography>
 
             <Box sx={{ display: 'flex', gap: 1 }}>
               <Button
@@ -135,7 +160,10 @@ export default function ProductListPage() {
               </Button>
 
               <FormControl size="small" sx={{ minWidth: 180 }}>
-                <Select value={sortKey} onChange={(e: SelectChangeEvent) => setSortKey(e.target.value as SortKey)}>
+                <Select
+                  value={sort}
+                  onChange={(e: SelectChangeEvent) => patchParams({ sort: e.target.value })}
+                >
                   {SORT_OPTIONS.map((opt) => (
                     <MenuItem key={opt.value} value={opt.value}>
                       {opt.label}
@@ -146,21 +174,27 @@ export default function ProductListPage() {
             </Box>
           </Box>
 
-          {visibleProducts.length > 0 ? (
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 2 }}>
-              {visibleProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </Box>
-          ) : (
-            <Box sx={{ py: 8, textAlign: 'center', color: 'text.secondary' }}>Không tìm thấy sản phẩm phù hợp với bộ lọc.</Box>
-          )}
+          <ProductGrid
+            products={products}
+            isLoading={isPending}
+            isError={isError}
+            onRetry={() => refetch()}
+            skeletonCount={PAGE_SIZE}
+            emptyTitle="Không tìm thấy sản phẩm phù hợp"
+            emptyDescription="Thử bỏ bớt bộ lọc hoặc xem toàn bộ sản phẩm."
+          />
 
-          {visibleCount < filtered.length && (
-            <Box sx={{ textAlign: 'center', mt: 4 }}>
-              <Button variant="outlined" onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}>
-                Xem thêm sản phẩm
-              </Button>
+          {pagination && pagination.totalPages > 1 && (
+            <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+              <Pagination
+                count={pagination.totalPages}
+                page={pagination.page}
+                color="primary"
+                onChange={(_, value) => {
+                  patchParams({ page: String(value) }, { resetPage: false })
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
+              />
             </Box>
           )}
         </Box>

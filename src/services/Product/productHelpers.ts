@@ -1,0 +1,96 @@
+/**
+ * Quy đổi shape của BE sang thứ UI cần.
+ *
+ * Lý do phải có: BE trả giá theo từng phiên bản (Decimal -> CHUỖI), còn card và
+ * trang chi tiết chỉ muốn "giá hiển thị" và "giảm bao nhiêu %". Để mỗi component
+ * tự bới mảng variants là chỗ nào cũng phải nhớ chuyện chuỗi/số.
+ */
+import type {
+  FeaturedProduct,
+  ProductDetail,
+  ProductListItem,
+  ProductVariant,
+} from './ProductTypes'
+
+type AnyProduct = ProductListItem | FeaturedProduct | ProductDetail
+
+/** Phiên bản đang bán. Endpoint chi tiết trả cả phiên bản đã ẩn nên phải tự lọc. */
+export function getActiveVariants(product: AnyProduct): ProductVariant[] {
+  return product.variants.filter((v) => v.isActive)
+}
+
+/**
+ * Phiên bản dùng để hiển thị giá: rẻ nhất trong số đang bán.
+ * BE đã sắp theo salePrice tăng dần nhưng vẫn tự chọn min — đừng phụ thuộc vào
+ * thứ tự của một endpoint khác có thể đổi.
+ */
+export function getDisplayVariant(product: AnyProduct): ProductVariant | null {
+  const active = getActiveVariants(product)
+  if (active.length === 0) return null
+
+  return active.reduce((cheapest, v) =>
+    Number(v.salePrice) < Number(cheapest.salePrice) ? v : cheapest,
+  )
+}
+
+export interface DisplayPrice {
+  /** Đã ép về number — an toàn để tính toán. */
+  salePrice: number
+  originalPrice: number
+  /** Làm tròn, 0 nghĩa là không giảm giá. */
+  discountPercent: number
+}
+
+/**
+ * Giá của MỘT phiên bản cụ thể. Tách riêng để trang chi tiết (người dùng tự
+ * chọn phiên bản) và card (luôn lấy rẻ nhất) dùng chung đúng một công thức
+ * giảm giá — nếu không, hai chỗ sẽ lệch nhau khi công thức đổi.
+ */
+export function getVariantPrice(variant: ProductVariant): DisplayPrice {
+  const salePrice = Number(variant.salePrice)
+  const originalPrice = Number(variant.originalPrice)
+
+  return {
+    salePrice,
+    originalPrice,
+    discountPercent:
+      originalPrice > salePrice ? Math.round((1 - salePrice / originalPrice) * 100) : 0,
+  }
+}
+
+export function getDisplayPrice(product: AnyProduct): DisplayPrice | null {
+  const variant = getDisplayVariant(product)
+  return variant ? getVariantPrice(variant) : null
+}
+
+/**
+ * Ảnh bìa. Listing chỉ trả đúng ảnh bìa (BE `take: 1`) nên phần tử đầu là đủ;
+ * chi tiết trả hết ảnh nên phải tìm đúng cái isCover.
+ */
+export function getCoverImageUrl(product: AnyProduct): string | null {
+  const cover = product.images.find((img) => img.isCover) ?? product.images[0]
+  return cover?.url ?? null
+}
+
+/** Tổng tồn kho của các phiên bản đang bán — dùng để hiện "Hết hàng". */
+export function getTotalStock(product: AnyProduct): number {
+  return getActiveVariants(product).reduce((sum, v) => sum + v.stock, 0)
+}
+
+/**
+ * Chèn transformation vào URL Cloudinary để lấy bản thu nhỏ.
+ *
+ * uploadEntityImage bên BE upload ảnh gốc không transform, nên ảnh sản phẩm có
+ * thể vài nghìn pixel / vài MB — nhét thẳng vào ô 200px là tải thừa hàng chục
+ * lần. Cloudinary tự sinh và cache bản dẫn xuất, không cần đổi gì ở BE.
+ *
+ * URL lạ (không phải Cloudinary) thì trả nguyên bản.
+ */
+export function cloudinaryThumb(url: string, width: number): string {
+  const marker = '/image/upload/'
+  const at = url.indexOf(marker)
+  if (at === -1) return url
+
+  const head = url.slice(0, at + marker.length)
+  return `${head}f_auto,q_auto,w_${width},c_limit/${url.slice(at + marker.length)}`
+}

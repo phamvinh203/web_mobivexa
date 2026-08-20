@@ -7,8 +7,8 @@ import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded'
 import { BRAND } from '../../config/brand'
 
 const SIDE_BANNERS = [
-  { title: 'Laptop giảm đến 20%', subtitle: 'Học tập & làm việc', gradient: 'linear-gradient(135deg,#4A8FE0,#1B3F73)', to: '/danh-muc/laptop' },
-  { title: 'Phụ kiện chính hãng', subtitle: 'Mua 2 giảm 10%', gradient: 'linear-gradient(135deg,#E0B65C,#8C6A20)', to: '/danh-muc/accessory' },
+  { title: 'Laptop giảm đến 20%', subtitle: 'Học tập & làm việc', gradient: 'linear-gradient(135deg,#4A8FE0,#1B3F73)', to: '/san-pham' },
+  { title: 'Phụ kiện chính hãng', subtitle: 'Mua 2 giảm 10%', gradient: 'linear-gradient(135deg,#E0B65C,#8C6A20)', to: '/san-pham' },
 ]
 
 export default function HeroBanner() {
@@ -39,7 +39,7 @@ export default function HeroBanner() {
           </Typography>
           <Button
             component={RouterLink}
-            to="/san-pham/p1"
+            to="/san-pham"
             variant="contained"
             color="primary"
             endIcon={<ArrowForwardRoundedIcon />}
