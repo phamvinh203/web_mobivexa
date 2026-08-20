@@ -1,6 +1,6 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { clearAuthSession, getAccessToken, getRefreshToken, setTokens } from '../utils/auth'
-import type { RefreshResponse } from '../services/AuthServices/AuthTypes'
+import type { RefreshResponse } from '../services/Auth/AuthTypes'
 
 const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 
@@ -17,6 +17,10 @@ axiosInstance.interceptors.request.use((config) => {
 interface RetriableConfig extends InternalAxiosRequestConfig {
   _retry?: boolean
 }
+
+// Các endpoint dùng khi CHƯA đăng nhập. 401 ở đây nghĩa là sai thông tin, không
+// phải access token hết hạn — thử refresh sẽ luôn hỏng và đá người dùng về /login.
+const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/forgot-password', '/auth/reset-password']
 
 let refreshPromise: Promise<string> | null = null
 
@@ -37,9 +41,10 @@ axiosInstance.interceptors.response.use(
   async (error: AxiosError) => {
     const originalRequest = error.config as RetriableConfig | undefined
     // refreshAccessToken() luôn dùng axios trần nên request refresh không bao giờ lọt qua interceptor này.
-    const isLoginRequest = originalRequest?.url?.includes('/auth/login')
+    const url = originalRequest?.url ?? ''
+    const isPublicAuthRequest = PUBLIC_AUTH_PATHS.some((path) => url.includes(path))
 
-    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isLoginRequest) {
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isPublicAuthRequest) {
       originalRequest._retry = true
 
       try {
