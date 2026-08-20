@@ -19,17 +19,12 @@ import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
 import LocalShippingRoundedIcon from '@mui/icons-material/LocalShippingRounded'
 import VerifiedRoundedIcon from '@mui/icons-material/VerifiedRounded'
 import AutorenewRoundedIcon from '@mui/icons-material/AutorenewRounded'
-import FavoriteRoundedIcon from '@mui/icons-material/FavoriteRounded'
-import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded'
-import CompareRoundedIcon from '@mui/icons-material/CompareRounded'
 import { CATEGORY_STYLE } from '../../components/Product/categoryStyle'
 import ProductSection from '../../components/Home/ProductSection'
 import { PRODUCTS } from '../../mocks/products'
 import { CATEGORY_DESCRIPTION, CATEGORY_SPECS } from '../../mocks/productSpecs'
 import { formatSoldCount, formatVND } from '../../utils/format'
 import { BRAND } from '../../config/brand'
-import { useWishlist } from '../../context/WishlistContext'
-import { useCompare } from '../../context/CompareContext'
 
 export default function ProductDetailPage() {
   const { productId } = useParams<{ productId: string }>()
@@ -38,9 +33,6 @@ export default function ProductDetailPage() {
 
   const [quantity, setQuantity] = useState(1)
   const [tab, setTab] = useState(0)
-
-  const { isWishlisted, toggleWishlist } = useWishlist()
-  const { isComparing, toggleCompare } = useCompare()
 
   if (!product) {
     return (
@@ -62,8 +54,6 @@ export default function ProductDetailPage() {
     : 0
   const specs = CATEGORY_SPECS[product.category]
   const description = CATEGORY_DESCRIPTION[product.category]
-  const wishlisted = isWishlisted(product.id)
-  const comparing = isComparing(product.id)
 
   const related = PRODUCTS.filter((p) => p.category === product.category && p.id !== product.id).slice(0, 4)
 
@@ -195,32 +185,6 @@ export default function ProductDetailPage() {
             >
               Mua ngay
             </Button>
-            <IconButton
-              size="large"
-              onClick={() => toggleWishlist(product.id, product.name)}
-              aria-label={wishlisted ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
-              sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '50%' }}
-            >
-              {wishlisted ? (
-                <FavoriteRoundedIcon sx={{ color: 'error.main' }} />
-              ) : (
-                <FavoriteBorderRoundedIcon />
-              )}
-            </IconButton>
-            <IconButton
-              size="large"
-              onClick={() => toggleCompare(product)}
-              aria-label={comparing ? 'Bỏ so sánh' : 'Thêm vào so sánh'}
-              sx={{
-                border: '1px solid',
-                borderColor: comparing ? BRAND.teal : 'divider',
-                borderRadius: '50%',
-                bgcolor: comparing ? BRAND.teal : 'transparent',
-                '&:hover': { bgcolor: comparing ? BRAND.teal : undefined },
-              }}
-            >
-              <CompareRoundedIcon sx={{ color: comparing ? '#fff' : 'text.primary' }} />
-            </IconButton>
           </Box>
 
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25, mt: 3, bgcolor: BRAND.paper, borderRadius: 3, p: 2 }}>

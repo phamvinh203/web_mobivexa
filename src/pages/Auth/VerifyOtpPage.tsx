@@ -3,10 +3,11 @@ import { toast } from 'react-toastify'
 import Link from '@mui/material/Link'
 import AuthCard from '../../components/Auth/AuthCard'
 import VerifyOtpForm from '../../components/Auth/VerifyOtpForm'
+import { forgotPassword } from '../../services/Auth/AuthService'
+import { toastApiError } from '../../utils/apiError'
 
 interface VerifyOtpState {
   email: string
-  context: 'reset-password'
 }
 
 export default function VerifyOtpPage() {
@@ -18,13 +19,19 @@ export default function VerifyOtpPage() {
     return <Navigate to="/forgot-password" replace />
   }
 
-  const handleSubmit = async () => {
-    await new Promise((resolve) => setTimeout(resolve, 500))
-    navigate('/reset-password', { state: { email: state.email } })
+  // BE không có endpoint verify OTP riêng — mã chỉ được đối chiếu ở bước
+  // reset-password. Trang này chỉ kiểm tra định dạng 6 số rồi chuyển tiếp otp.
+  const handleSubmit = (otp: string) => {
+    navigate('/reset-password', { state: { email: state.email, otp } })
   }
 
-  const handleResend = () => {
-    toast.info('Đã gửi lại mã OTP')
+  const handleResend = async () => {
+    try {
+      const { message } = await forgotPassword({ email: state.email })
+      toast.success(message)
+    } catch (err) {
+      toastApiError(err, 'Không gửi lại được mã OTP')
+    }
   }
 
   return (

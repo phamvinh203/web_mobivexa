@@ -4,18 +4,15 @@ import { ToastContainer } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
 import { theme } from './config/theme'
 import AppRouter from './routes/AppRouter'
-import { WishlistProvider } from './context/WishlistContext'
-import { CompareProvider } from './context/CompareContext'
+import { AuthProvider } from './context/AuthProvider'
 
 function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <WishlistProvider>
-        <CompareProvider>
-          <AppRouter />
-        </CompareProvider>
-      </WishlistProvider>
+      <AuthProvider>
+        <AppRouter />
+      </AuthProvider>
       <ToastContainer position="bottom-right" autoClose={2000} newestOnTop />
     </ThemeProvider>
   )

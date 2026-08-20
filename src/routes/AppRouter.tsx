@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router-dom'
 import Layout from '../components/common/Layout'
+import ProtectedRoute from './ProtectedRoute'
 import HomePage from '../pages/Home/HomePage'
 import ProductListPage from '../pages/Product/ProductListPage'
 import ProductDetailPage from '../pages/Product/ProductDetailPage'
@@ -9,8 +10,6 @@ import OrderSuccessPage from '../pages/Checkout/OrderSuccessPage'
 import ProfilePage from '../pages/Account/ProfilePage'
 import OrderHistoryPage from '../pages/Account/OrderHistoryPage'
 import OrderDetailPage from '../pages/Account/OrderDetailPage'
-import WishlistPage from '../pages/Wishlist/WishlistPage'
-import ComparePage from '../pages/Compare/ComparePage'
 import AboutPage from '../pages/About/AboutPage'
 import ContactPage from '../pages/Contact/ContactPage'
 import BlogListPage from '../pages/Blog/BlogListPage'
@@ -30,18 +29,22 @@ export default function AppRouter() {
         <Route path="/san-pham" element={<ProductListPage />} />
         <Route path="/san-pham/:productId" element={<ProductDetailPage />} />
         <Route path="/danh-muc/:categoryId" element={<ProductListPage />} />
+        {/* Giỏ hàng để công khai: khách vãng lai vẫn xem được, chặn ở bước thanh toán */}
         <Route path="/gio-hang" element={<CartPage />} />
-        <Route path="/thanh-toan" element={<CheckoutPage />} />
-        <Route path="/dat-hang-thanh-cong" element={<OrderSuccessPage />} />
-        <Route path="/tai-khoan" element={<ProfilePage />} />
-        <Route path="/tai-khoan/don-hang" element={<OrderHistoryPage />} />
-        <Route path="/tai-khoan/don-hang/:orderId" element={<OrderDetailPage />} />
-        <Route path="/yeu-thich" element={<WishlistPage />} />
-        <Route path="/so-sanh" element={<ComparePage />} />
         <Route path="/gioi-thieu" element={<AboutPage />} />
         <Route path="/lien-he" element={<ContactPage />} />
         <Route path="/tin-tuc" element={<BlogListPage />} />
         <Route path="/tin-tuc/:slug" element={<BlogDetailPage />} />
+
+        {/* Cần đăng nhập — mọi API phía sau đều đi qua middleware authenticate của BE */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="/thanh-toan" element={<CheckoutPage />} />
+          <Route path="/dat-hang-thanh-cong" element={<OrderSuccessPage />} />
+          <Route path="/tai-khoan" element={<ProfilePage />} />
+          <Route path="/tai-khoan/don-hang" element={<OrderHistoryPage />} />
+          <Route path="/tai-khoan/don-hang/:orderId" element={<OrderDetailPage />} />
+        </Route>
+
         <Route path="*" element={<NotFoundPage />} />
       </Route>
 

@@ -1,38 +1,70 @@
-import type { AuthUser } from "../services/Auth/AuthTypes"
+import type { AuthTokens, AuthUser } from '../services/Auth/AuthTypes'
 
 const ACCESS_TOKEN_KEY = 'mobivexa_access_token'
 const REFRESH_TOKEN_KEY = 'mobivexa_refresh_token'
-const USER_KEY = 'mobivexa_user'
+// AuthProvider lọc sự kiện 'storage' theo key này nên phải export
+export const USER_KEY = 'mobivexa_user'
 
-export function getAccessToken() {
-  return localStorage.getItem(ACCESS_TOKEN_KEY)
+/**
+ * Ô "Ghi nhớ đăng nhập" ở LoginPage quyết định phiên nằm ở kho nào:
+ *   - localStorage   : sống qua lần đóng trình duyệt
+ *   - sessionStorage : mất khi đóng tab
+ *
+ * Các hàm đọc luôn tra localStorage trước rồi mới tới sessionStorage, nên phần
+ * còn lại của app (axiosInstance, page...) không cần biết phiên đang ở đâu.
+ */
+function readItem(key: string): string | null {
+  return localStorage.getItem(key) ?? sessionStorage.getItem(key)
 }
 
-export function getRefreshToken() {
-  return localStorage.getItem(REFRESH_TOKEN_KEY)
+/** Kho đang giữ phiên hiện tại — dùng khi ghi đè token lúc refresh. */
+function currentStorage(): Storage {
+  return localStorage.getItem(ACCESS_TOKEN_KEY) !== null ? localStorage : sessionStorage
+}
+
+export function getAccessToken(): string | null {
+  return readItem(ACCESS_TOKEN_KEY)
+}
+
+export function getRefreshToken(): string | null {
+  return readItem(REFRESH_TOKEN_KEY)
 }
 
 export function getStoredUser(): AuthUser | null {
-  const raw = localStorage.getItem(USER_KEY)
-  return raw ? (JSON.parse(raw) as AuthUser) : null
+  const raw = readItem(USER_KEY)
+  if (!raw) return null
+
+  try {
+    return JSON.parse(raw) as AuthUser
+  } catch {
+    // Dữ liệu hỏng (sửa tay, đổi format) — coi như chưa đăng nhập, đừng để app crash
+    clearAuthSession()
+    return null
+  }
 }
 
-export function setTokens(accessToken: string, refreshToken: string) {
-  localStorage.setItem(ACCESS_TOKEN_KEY, accessToken)
-  localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken)
+/**
+ * Ghi đè cặp token. Mặc định giữ nguyên kho đang dùng — refresh không được làm
+ * đổi lựa chọn "ghi nhớ đăng nhập" của người dùng.
+ */
+export function setTokens(tokens: AuthTokens, storage: Storage = currentStorage()): void {
+  storage.setItem(ACCESS_TOKEN_KEY, tokens.accessToken)
+  storage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken)
 }
 
-export function setAuthSession(accessToken: string, refreshToken: string, user: AuthUser) {
-  setTokens(accessToken, refreshToken)
-  localStorage.setItem(USER_KEY, JSON.stringify(user))
+export function setAuthSession(session: AuthTokens & { user: AuthUser }, remember = true): void {
+  // Dọn cả 2 kho trước: sót phiên cũ ở kho kia thì readItem sẽ đọc nhầm token hết hạn
+  clearAuthSession()
+
+  const storage = remember ? localStorage : sessionStorage
+  setTokens(session, storage)
+  storage.setItem(USER_KEY, JSON.stringify(session.user))
 }
 
-export function clearAuthSession() {
-  localStorage.removeItem(ACCESS_TOKEN_KEY)
-  localStorage.removeItem(REFRESH_TOKEN_KEY)
-  localStorage.removeItem(USER_KEY)
-}
-
-export function isAuthenticated() {
-  return Boolean(getAccessToken())
+export function clearAuthSession(): void {
+  for (const storage of [localStorage, sessionStorage]) {
+    storage.removeItem(ACCESS_TOKEN_KEY)
+    storage.removeItem(REFRESH_TOKEN_KEY)
+    storage.removeItem(USER_KEY)
+  }
 }

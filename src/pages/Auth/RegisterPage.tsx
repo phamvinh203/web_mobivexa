@@ -9,6 +9,9 @@ import FormControlLabel from '@mui/material/FormControlLabel'
 import Link from '@mui/material/Link'
 import AuthCard from '../../components/Auth/AuthCard'
 import PasswordField from '../../components/Auth/PasswordField'
+// đặt alias vì `register` đã bị useForm dùng mất tên
+import { register as registerAccount } from '../../services/Auth/AuthService'
+import { toastApiError } from '../../utils/apiError'
 import { validateConfirmPassword, validateEmail, validateFullName, validatePassword } from '../../utils/validators'
 
 interface RegisterFormValues {
@@ -32,10 +35,21 @@ export default function RegisterPage() {
 
   const password = watch('password')
 
-  const onSubmit = async () => {
-    await new Promise((resolve) => setTimeout(resolve, 500))
-    toast.success('Tạo tài khoản thành công! Vui lòng đăng nhập.')
-    navigate('/login')
+  const onSubmit = async (values: RegisterFormValues) => {
+    try {
+      // confirmPassword và agreeTerms chỉ để validate ở FE, BE không nhận
+      const data = await registerAccount({
+        fullName: values.fullName,
+        email: values.email,
+        password: values.password,
+      })
+      // BE không trả token khi đăng ký nên không tự đăng nhập được, phải qua /login
+      toast.success(`${data.message}! Vui lòng đăng nhập.`)
+      navigate('/login', { replace: true })
+    } catch (err) {
+      // 409 email đã tồn tại, 429 quá 10 lần trong 15 phút
+      toastApiError(err, 'Đăng ký thất bại')
+    }
   }
 
   return (

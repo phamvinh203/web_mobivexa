@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
+import { useAuth } from '../../context/AuthContext'
 import Box from '@mui/material/Box'
 import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
@@ -19,6 +20,16 @@ interface AccountLayoutProps {
 }
 
 export default function AccountLayout({ children }: AccountLayoutProps) {
+  const navigate = useNavigate()
+  const { signOut } = useAuth()
+
+  // Cùng luồng với nút Đăng xuất trên Header — đừng để 2 chỗ hành xử khác nhau
+  const handleLogout = () => {
+    signOut()
+    toast.success('Đã đăng xuất')
+    navigate('/login', { replace: true })
+  }
+
   return (
     <Container sx={{ py: 4 }}>
       <Typography variant="h4" sx={{ fontWeight: 800, mb: 3 }}>
@@ -54,7 +65,7 @@ export default function AccountLayout({ children }: AccountLayoutProps) {
           ))}
 
           <Box
-            onClick={() => toast.info('Đã đăng xuất (demo)')}
+            onClick={handleLogout}
             sx={{
               display: 'flex',
               alignItems: 'center',

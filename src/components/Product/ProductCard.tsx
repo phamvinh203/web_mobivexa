@@ -6,15 +6,9 @@ import IconButton from '@mui/material/IconButton'
 import Chip from '@mui/material/Chip'
 import StarRoundedIcon from '@mui/icons-material/StarRounded'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
-import FavoriteRoundedIcon from '@mui/icons-material/FavoriteRounded'
-import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded'
-import CompareRoundedIcon from '@mui/icons-material/CompareRounded'
 import type { Product } from '../../mocks/products'
 import { formatSoldCount, formatVND } from '../../utils/format'
 import { CATEGORY_STYLE } from './categoryStyle'
-import { useWishlist } from '../../context/WishlistContext'
-import { useCompare } from '../../context/CompareContext'
-import { BRAND } from '../../config/brand'
 
 interface ProductCardProps {
   product: Product
@@ -27,27 +21,10 @@ export default function ProductCard({ product }: ProductCardProps) {
     ? Math.round((1 - product.price / product.originalPrice) * 100)
     : 0
 
-  const { isWishlisted, toggleWishlist } = useWishlist()
-  const { isComparing, toggleCompare } = useCompare()
-  const wishlisted = isWishlisted(product.id)
-  const comparing = isComparing(product.id)
-
   const handleAddToCart = (event: React.MouseEvent) => {
     event.preventDefault()
     event.stopPropagation()
     toast.success(`Đã thêm "${product.name}" vào giỏ hàng`)
-  }
-
-  const handleToggleWishlist = (event: React.MouseEvent) => {
-    event.preventDefault()
-    event.stopPropagation()
-    toggleWishlist(product.id, product.name)
-  }
-
-  const handleToggleCompare = (event: React.MouseEvent) => {
-    event.preventDefault()
-    event.stopPropagation()
-    toggleCompare(product)
   }
 
   return (
@@ -78,33 +55,6 @@ export default function ProductCard({ product }: ProductCardProps) {
           {product.badge === 'hot' && (
             <Chip label="Hot" size="small" sx={{ fontWeight: 700, bgcolor: '#fff', color: 'error.main' }} />
           )}
-        </Box>
-
-        <Box sx={{ position: 'absolute', top: 8, right: 8, zIndex: 2, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-          <IconButton
-            size="small"
-            onClick={handleToggleWishlist}
-            sx={{ bgcolor: '#fff', boxShadow: 2, '&:hover': { bgcolor: '#fff' } }}
-            aria-label={wishlisted ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
-          >
-            {wishlisted ? (
-              <FavoriteRoundedIcon fontSize="small" sx={{ color: 'error.main' }} />
-            ) : (
-              <FavoriteBorderRoundedIcon fontSize="small" />
-            )}
-          </IconButton>
-          <IconButton
-            size="small"
-            onClick={handleToggleCompare}
-            sx={{
-              bgcolor: comparing ? BRAND.teal : '#fff',
-              boxShadow: 2,
-              '&:hover': { bgcolor: comparing ? BRAND.teal : '#fff' },
-            }}
-            aria-label={comparing ? 'Bỏ so sánh' : 'Thêm vào so sánh'}
-          >
-            <CompareRoundedIcon fontSize="small" sx={{ color: comparing ? '#fff' : 'text.primary' }} />
-          </IconButton>
         </Box>
 
         <IconButton

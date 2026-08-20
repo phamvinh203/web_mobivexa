@@ -14,19 +14,29 @@ import Divider from '@mui/material/Divider'
 import List from '@mui/material/List'
 import ListItemButton from '@mui/material/ListItemButton'
 import ListItemText from '@mui/material/ListItemText'
+import Menu from '@mui/material/Menu'
+import MenuItem from '@mui/material/MenuItem'
+import Avatar from '@mui/material/Avatar'
+import Typography from '@mui/material/Typography'
 import SearchIcon from '@mui/icons-material/Search'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
-import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded'
 import PersonOutlineIcon from '@mui/icons-material/PersonOutlined'
 import MenuIcon from '@mui/icons-material/Menu'
+import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded'
+import { toast } from 'react-toastify'
+import { useAuth } from '../../context/AuthContext'
 import { CATEGORIES } from '../../mocks/categories'
 import { HEADER_HEIGHT } from '../../config/layout'
 import { BRAND } from '../../config/brand'
 import Logo from './Logo'
-import { useWishlist } from '../../context/WishlistContext'
 
 const CART_ITEM_COUNT = 3
+
+const ACCOUNT_LINKS = [
+  { to: '/tai-khoan', label: 'Tài khoản của tôi' },
+  { to: '/tai-khoan/don-hang', label: 'Đơn hàng của tôi' },
+]
 
 const NAV_LINKS = [
   { to: '/tin-tuc', label: 'Tin tức' },
@@ -36,10 +46,18 @@ const NAV_LINKS = [
 
 export default function Header() {
   const navigate = useNavigate()
-  const { wishlistIds } = useWishlist()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
   const [searchValue, setSearchValue] = useState('')
+  const { user, signOut } = useAuth()
+  const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null)
+
+  const handleLogout = () => {
+    setAccountAnchor(null)
+    signOut()
+    toast.success('Đã đăng xuất')
+    navigate('/login', { replace: true })
+  }
 
   const handleSearchSubmit = (event: FormEvent) => {
     event.preventDefault()
@@ -109,19 +127,54 @@ export default function Header() {
             >
               <SearchIcon />
             </IconButton>
-            <IconButton
-              component={RouterLink}
-              to="/yeu-thich"
-              aria-label="Yêu thích"
-              sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
-            >
-              <Badge badgeContent={wishlistIds.length} color="primary">
-                <FavoriteBorderRoundedIcon />
-              </Badge>
-            </IconButton>
-            <IconButton component={RouterLink} to="/login" aria-label="Tài khoản">
-              <PersonOutlineIcon />
-            </IconButton>
+            {user ? (
+              <>
+                <IconButton onClick={(e) => setAccountAnchor(e.currentTarget)} aria-label="Tài khoản">
+                  {user.avatarUrl ? (
+                    <Avatar src={user.avatarUrl} alt={user.fullName} sx={{ width: 28, height: 28 }} />
+                  ) : (
+                    <PersonOutlineIcon />
+                  )}
+                </IconButton>
+                <Menu
+                  anchorEl={accountAnchor}
+                  open={Boolean(accountAnchor)}
+                  onClose={() => setAccountAnchor(null)}
+                  anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                  transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+                  slotProps={{ paper: { sx: { minWidth: 220, borderRadius: 2 } } }}
+                >
+                  <Box sx={{ px: 2, py: 1 }}>
+                    <Typography variant="subtitle2" noWrap>
+                      {user.fullName}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" noWrap>
+                      {user.email}
+                    </Typography>
+                  </Box>
+                  <Divider />
+                  {ACCOUNT_LINKS.map((link) => (
+                    <MenuItem
+                      key={link.to}
+                      component={RouterLink}
+                      to={link.to}
+                      onClick={() => setAccountAnchor(null)}
+                    >
+                      {link.label}
+                    </MenuItem>
+                  ))}
+                  <Divider />
+                  <MenuItem onClick={handleLogout} sx={{ color: 'error.main' }}>
+                    <LogoutRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+                    Đăng xuất
+                  </MenuItem>
+                </Menu>
+              </>
+            ) : (
+              <IconButton component={RouterLink} to="/login" aria-label="Đăng nhập">
+                <PersonOutlineIcon />
+              </IconButton>
+            )}
             <IconButton component={RouterLink} to="/gio-hang" aria-label="Giỏ hàng">
               <Badge badgeContent={CART_ITEM_COUNT} color="primary">
                 <ShoppingCartOutlinedIcon />
@@ -179,10 +232,32 @@ export default function Header() {
 
             <Divider sx={{ my: 1 }} />
 
-            <ListItemButton component={RouterLink} to="/yeu-thich">
-              <FavoriteBorderRoundedIcon fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />
-              <ListItemText primary={`Yêu thích (${wishlistIds.length})`} />
-            </ListItemButton>
+            {user ? (
+              <>
+                <Box sx={{ px: 2, py: 1 }}>
+                  <Typography variant="subtitle2" noWrap>
+                    {user.fullName}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" noWrap>
+                    {user.email}
+                  </Typography>
+                </Box>
+                {ACCOUNT_LINKS.map((link) => (
+                  <ListItemButton key={link.to} component={RouterLink} to={link.to}>
+                    <ListItemText primary={link.label} />
+                  </ListItemButton>
+                ))}
+                <ListItemButton onClick={handleLogout}>
+                  <LogoutRoundedIcon fontSize="small" sx={{ mr: 1.5, color: 'error.main' }} />
+                  <ListItemText primary="Đăng xuất" sx={{ color: 'error.main' }} />
+                </ListItemButton>
+              </>
+            ) : (
+              <ListItemButton component={RouterLink} to="/login">
+                <PersonOutlineIcon fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />
+                <ListItemText primary="Đăng nhập / Đăng ký" />
+              </ListItemButton>
+            )}
           </List>
         </Box>
       </Drawer>
