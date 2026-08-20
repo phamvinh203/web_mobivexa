@@ -61,6 +61,20 @@ export function setAuthSession(session: AuthTokens & { user: AuthUser }, remembe
   storage.setItem(USER_KEY, JSON.stringify(session.user))
 }
 
+/**
+ * Vá một phần user đang lưu, giữ nguyên kho hiện tại. Dùng sau khi sửa hồ sơ —
+ * nhận Partial nên không nuốt mất field mà GET /users/me không trả về
+ * (avatarPublicId). Trả về user mới, hoặc null nếu chưa đăng nhập.
+ */
+export function updateStoredUser(patch: Partial<AuthUser>): AuthUser | null {
+  const current = getStoredUser()
+  if (!current) return null
+
+  const next = { ...current, ...patch }
+  currentStorage().setItem(USER_KEY, JSON.stringify(next))
+  return next
+}
+
 export function clearAuthSession(): void {
   for (const storage of [localStorage, sessionStorage]) {
     storage.removeItem(ACCESS_TOKEN_KEY)

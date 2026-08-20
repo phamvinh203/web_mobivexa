@@ -5,11 +5,24 @@ import Footer from './Footer'
 
 export default function Layout() {
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+    <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <Header />
-      <Box component="main" sx={{ flex: 1 }}>
+
+      {/* Nền lưới mảnh cho toàn site — các khối nội dung nền trắng nổi lên trên */}
+      <Box
+        component="main"
+        sx={{
+          flex: 1,
+          minWidth: 0,
+          backgroundColor: 'var(--brand-paper)',
+          backgroundImage:
+            'linear-gradient(var(--brand-grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--brand-grid-line) 1px, transparent 1px)',
+          backgroundSize: '28px 28px',
+        }}
+      >
         <Outlet />
       </Box>
+
       <Footer />
     </Box>
   )

@@ -11,6 +11,8 @@ export interface AuthContextValue {
   signIn: (session: SignInSession, remember?: boolean) => void
   /** Xoá phiên ngay lập tức; revoke refresh token ở BE chạy nền. */
   signOut: () => void
+  /** Vá user của phiên sau khi sửa hồ sơ, để Header đổi theo ngay. */
+  updateUser: (patch: Partial<AuthUser>) => void
 }
 
 /**

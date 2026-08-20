@@ -12,6 +12,8 @@
 
 // Giống EMAIL_RE trong be_mobivexa/src/validators/auth.validator.ts
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// Giống PHONE_RE trong be_mobivexa/src/validators/user.validator.ts
+const PHONE_RE = /^(0|\+84)[0-9]{8,10}$/
 const OTP_RE = /^\d{6}$/
 
 const MIN_FULL_NAME_LENGTH = 2
@@ -20,6 +22,13 @@ const MIN_PASSWORD_LENGTH = 8
 export function validateEmail(value: string): string | undefined {
   if (!value?.trim()) return 'Vui lòng nhập email'
   if (!EMAIL_RE.test(value.trim())) return 'Email không hợp lệ'
+  return undefined
+}
+
+/** Dùng cho hồ sơ và sổ địa chỉ — nới đúng bằng BE, chấp nhận cả đầu số +84. */
+export function validatePhone(value: string): string | undefined {
+  if (!value?.trim()) return 'Vui lòng nhập số điện thoại'
+  if (!PHONE_RE.test(value.trim())) return 'Số điện thoại không hợp lệ'
   return undefined
 }
 

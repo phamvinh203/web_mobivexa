@@ -22,9 +22,7 @@ export default function OrderHistoryPage() {
   const navigate = useNavigate()
 
   return (
-    <AccountLayout>
-      <Typography sx={{ fontWeight: 800, fontSize: 18, mb: 2.5 }}>Đơn hàng của tôi</Typography>
-
+    <AccountLayout title="Đơn hàng" description="Theo dõi trạng thái các đơn bạn đã đặt.">
       {ORDERS.length === 0 ? (
         <EmptyState
           compact

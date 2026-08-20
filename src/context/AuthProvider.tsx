@@ -4,7 +4,14 @@ import { useNavigate } from 'react-router-dom'
 import { setSessionExpiredHandler } from '../config/axiosInstance'
 import { logout } from '../services/Auth/AuthService'
 import type { AuthUser } from '../services/Auth/AuthTypes'
-import { USER_KEY, clearAuthSession, getRefreshToken, getStoredUser, setAuthSession } from '../utils/auth'
+import {
+  USER_KEY,
+  clearAuthSession,
+  getRefreshToken,
+  getStoredUser,
+  setAuthSession,
+  updateStoredUser,
+} from '../utils/auth'
 import { AuthContext } from './AuthContext'
 import type { AuthContextValue, SignInSession } from './AuthContext'
 
@@ -46,6 +53,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(session.user)
   }, [])
 
+  const updateUser = useCallback((patch: Partial<AuthUser>) => {
+    setUser(updateStoredUser(patch))
+  }, [])
+
   const signOut = useCallback(() => {
     const refreshToken = getRefreshToken()
 
@@ -63,8 +74,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, isAuthenticated: Boolean(user), signIn, signOut }),
-    [user, signIn, signOut],
+    () => ({ user, isAuthenticated: Boolean(user), signIn, signOut, updateUser }),
+    [user, signIn, signOut, updateUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

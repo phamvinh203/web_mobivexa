@@ -26,17 +26,13 @@ import MenuIcon from '@mui/icons-material/Menu'
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded'
 import { toast } from 'react-toastify'
 import { useAuth } from '../../context/AuthContext'
+import { ACCOUNT_NAV_ITEMS } from '../../config/accountNav'
 import { CATEGORIES } from '../../mocks/categories'
 import { HEADER_HEIGHT } from '../../config/layout'
 import { BRAND } from '../../config/brand'
 import Logo from './Logo'
 
 const CART_ITEM_COUNT = 3
-
-const ACCOUNT_LINKS = [
-  { to: '/tai-khoan', label: 'Tài khoản của tôi' },
-  { to: '/tai-khoan/don-hang', label: 'Đơn hàng của tôi' },
-]
 
 const NAV_LINKS = [
   { to: '/tin-tuc', label: 'Tin tức' },
@@ -153,14 +149,15 @@ export default function Header() {
                     </Typography>
                   </Box>
                   <Divider />
-                  {ACCOUNT_LINKS.map((link) => (
+                  {ACCOUNT_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
                     <MenuItem
-                      key={link.to}
+                      key={to}
                       component={RouterLink}
-                      to={link.to}
+                      to={to}
                       onClick={() => setAccountAnchor(null)}
                     >
-                      {link.label}
+                      <Icon fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />
+                      {label}
                     </MenuItem>
                   ))}
                   <Divider />
@@ -242,9 +239,10 @@ export default function Header() {
                     {user.email}
                   </Typography>
                 </Box>
-                {ACCOUNT_LINKS.map((link) => (
-                  <ListItemButton key={link.to} component={RouterLink} to={link.to}>
-                    <ListItemText primary={link.label} />
+                {ACCOUNT_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+                  <ListItemButton key={to} component={RouterLink} to={to}>
+                    <Icon fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />
+                    <ListItemText primary={label} />
                   </ListItemButton>
                 ))}
                 <ListItemButton onClick={handleLogout}>
