@@ -10,8 +10,9 @@ interface EmptyStateProps {
   icon: SvgIconComponent
   title: string
   description: string
-  actionLabel: string
-  actionTo: string
+  /** Bỏ trống cả hai khi không có hành động nào đáng gợi ý (ví voucher rỗng). */
+  actionLabel?: string
+  actionTo?: string
   compact?: boolean
 }
 
@@ -23,9 +24,11 @@ export default function EmptyState({ icon: Icon, title, description, actionLabel
         {title}
       </Typography>
       <Typography sx={{ color: 'text.secondary', mt: 1 }}>{description}</Typography>
-      <Button component={RouterLink} to={actionTo} variant="contained" size="large" sx={{ mt: 3, borderRadius: 999, px: 4 }}>
-        {actionLabel}
-      </Button>
+      {actionLabel && actionTo && (
+        <Button component={RouterLink} to={actionTo} variant="contained" size="large" sx={{ mt: 3, borderRadius: 999, px: 4 }}>
+          {actionLabel}
+        </Button>
+      )}
     </Box>
   )
 }

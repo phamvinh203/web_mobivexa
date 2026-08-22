@@ -16,6 +16,7 @@ import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded'
 import AccountBalanceRoundedIcon from '@mui/icons-material/AccountBalanceRounded'
 import CheckoutReviewRow from '../../components/Checkout/CheckoutReviewRow'
 import OrderSummaryCard from '../../components/Cart/OrderSummaryCard'
+import CouponField from '../../components/Coupon/CouponField'
 import QueryErrorAlert from '../../components/common/QueryErrorAlert'
 import { cartKeys } from '../../services/Cart/CartService'
 import { createOrder, orderKeys } from '../../services/Order/OrderService'
@@ -23,6 +24,8 @@ import type { PaymentMethod } from '../../services/Order/OrderTypes'
 import { PAYMENT_METHOD_LABEL, SHIPPING_FEE } from '../../config/orderStatus'
 import { getAddresses, userKeys } from '../../services/User/UserService'
 import { useCart } from '../../hooks/useCart'
+import { useCouponPreview } from '../../hooks/useCoupons'
+import { couponKeys } from '../../services/Coupon/CouponService'
 import { toastApiError } from '../../utils/apiError'
 import { BRAND } from '../../config/brand'
 
@@ -48,6 +51,11 @@ export default function CheckoutPage() {
   const [addressId, setAddressId] = useState<string | null>(null)
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD')
   const [note, setNote] = useState('')
+  // Trang chỉ giữ MÃ đang thử; số tiền giảm là thứ BE trả về cho cặp (mã, giỏ)
+  // hiện tại. Giữ số tiền trong state là đóng băng nó lại, rồi lệch với tạm tính
+  // ngay khi giỏ đổi ở tab khác.
+  const [couponCode, setCouponCode] = useState<string | null>(null)
+  const { discount, appliedCode, error: couponError, isChecking } = useCouponPreview(couponCode, items)
 
   // BE sắp địa chỉ mặc định lên đầu nên phần tử [0] là lựa chọn hợp lý ban đầu
   const selectedAddressId = addressId ?? addresses[0]?.id ?? null
@@ -55,6 +63,9 @@ export default function CheckoutPage() {
   const orderMutation = useMutation({
     mutationFn: createOrder,
     onSuccess: ({ order }) => {
+      // Bỏ mã TRƯỚC khi dọn giỏ: giỏ rỗng làm chữ ký giỏ đổi, mà mã còn đó thì
+      // useCouponPreview bắn thêm một lượt thử mã cho cái giỏ vừa bị xoá sạch.
+      setCouponCode(null)
       // Không truyền `items` nên BE đã đặt cả giỏ VÀ xoá sạch giỏ
       queryClient.invalidateQueries({ queryKey: cartKeys.all })
       // Đơn vừa tạo đã đầy đủ — seed thẳng vào cache để trang thành công không
@@ -69,8 +80,13 @@ export default function CheckoutPage() {
       toast.success('Đặt hàng thành công!')
       navigate('/dat-hang-thanh-cong', { replace: true, state: { orderId: order.id } })
     },
-    // 400 nếu có sản phẩm ngừng bán hoặc không đủ tồn kho, 404 nếu địa chỉ không hợp lệ
+    // 400 nếu có sản phẩm ngừng bán hoặc không đủ tồn kho, 404 nếu địa chỉ không
+    // hợp lệ, và 400/409 nếu mã vừa hết hạn hoặc hết lượt ngay trước khi bấm.
     onError: (err) => toastApiError(err, 'Đặt hàng thất bại'),
+    // Đặt xong thì mã đã bị tiêu (BE ghi CouponUsage) — không dọn thì ví voucher
+    // và dialog chọn mã còn mời dùng lại mã vừa xài trong suốt 5 phút staleTime.
+    // Chạy cả khi lỗi để lý do BE từ chối được thử lại và hiện ngay dưới ô nhập.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: couponKeys.all }),
   })
 
   const handleSubmit = () => {
@@ -82,6 +98,7 @@ export default function CheckoutPage() {
       addressId: selectedAddressId,
       paymentMethod,
       ...(note.trim() && { note: note.trim() }),
+      ...(appliedCode && { couponCode: appliedCode }),
     })
   }
 
@@ -237,11 +254,19 @@ export default function CheckoutPage() {
           <OrderSummaryCard
             subtotal={subtotal}
             shippingFee={SHIPPING_FEE}
-            total={subtotal + SHIPPING_FEE}
+            discount={discount}
             buttonLabel={orderMutation.isPending ? 'Đang đặt hàng...' : 'Đặt hàng'}
             buttonDisabled={orderMutation.isPending || !selectedAddressId}
             onButtonClick={handleSubmit}
-          />
+          >
+            <CouponField
+              appliedCode={appliedCode}
+              error={couponError}
+              isChecking={isChecking}
+              onApply={setCouponCode}
+              onClear={() => setCouponCode(null)}
+            />
+          </OrderSummaryCard>
         </Box>
       </Box>
     </Container>
