@@ -1,4 +1,4 @@
-import { useNavigate, Link as RouterLink } from 'react-router-dom'
+import { useNavigate, useLocation, Link as RouterLink } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { toast } from 'react-toastify'
 import Box from '@mui/material/Box'
@@ -9,6 +9,9 @@ import FormControlLabel from '@mui/material/FormControlLabel'
 import Link from '@mui/material/Link'
 import AuthCard from '../../components/Auth/AuthCard'
 import PasswordField from '../../components/Auth/PasswordField'
+import { login } from '../../services/Auth/AuthService'
+import { useAuth } from '../../context/AuthContext'
+import { toastApiError } from '../../utils/apiError'
 import { validateEmail, validateLoginPassword } from '../../utils/validators'
 
 interface LoginFormValues {
@@ -19,16 +22,27 @@ interface LoginFormValues {
 
 export default function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const { signIn } = useAuth()
+  // ProtectedRoute nhét đường dẫn cũ vào state.from -> đăng nhập xong quay lại đúng chỗ
+  const redirectTo = (location.state as { from?: string } | null)?.from ?? '/'
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({ defaultValues: { email: '', password: '', remember: true } })
 
-  const onSubmit = async () => {
-    await new Promise((resolve) => setTimeout(resolve, 500))
-    toast.success('Đăng nhập thành công!')
-    navigate('/')
+  const onSubmit = async (values: LoginFormValues) => {
+    try {
+      const data = await login({ email: values.email, password: values.password })
+      // remember quyết định lưu localStorage (giữ phiên) hay sessionStorage (mất khi đóng tab)
+      signIn(data, values.remember)
+      toast.success(data.message)
+      navigate(redirectTo, { replace: true })
+    } catch (err) {
+      // 401 sai email/mật khẩu, 403 tài khoản bị khoá, 429 quá 10 lần trong 15 phút
+      toastApiError(err, 'Đăng nhập thất bại')
+    }
   }
 
   return (

@@ -1,0 +1,120 @@
+/**
+ * Types cho 4 endpoint KHÁCH HÀNG trong be_mobivexa/src/routes/order.route.ts
+ *
+ * Nhánh admin (/api/admin/orders: list, detail, đổi trạng thái, đổi thanh toán)
+ * cố tình không khai — FE này là storefront.
+ */
+import type { MessageResponse } from '../Auth/AuthTypes'
+import type { Money, Pagination } from '../Product/ProductTypes'
+
+export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'SHIPPING' | 'DELIVERED' | 'CANCELLED'
+export type PaymentStatus = 'UNPAID' | 'PAID' | 'REFUNDED'
+export type PaymentMethod = 'COD' | 'BANK_TRANSFER'
+
+/**
+ * Dòng hàng là SNAPSHOT lúc đặt: tên, SKU, giá được sao chép chứ không join
+ * sang sản phẩm — sửa giá sau đó không làm đổi đơn cũ.
+ * variantId có thể null nếu phiên bản đã bị xoá (onDelete: SetNull).
+ */
+export interface OrderItem {
+  id: string
+  orderId: string
+  variantId: string | null
+  productName: string
+  sku: string
+  color: string | null
+  storage: string | null
+  ram: string | null
+  unitPrice: Money
+  quantity: number
+  subtotal: Money
+}
+
+/** Địa chỉ giao hàng cũng là snapshot — không phải FK sang bảng addresses. */
+export interface Order {
+  id: string
+  orderCode: string
+  userId: string
+  shippingName: string
+  shippingPhone: string
+  shippingProvince: string
+  shippingDistrict: string
+  shippingWard: string
+  shippingDetail: string
+  subtotal: Money
+  /** BE hiện luôn đặt 0 — chưa có logic tính phí vận chuyển. */
+  shippingFee: Money
+  /** BE hiện luôn đặt 0 — chưa có mã giảm giá. */
+  discount: Money
+  total: Money
+  status: OrderStatus
+  paymentMethod: PaymentMethod
+  paymentStatus: PaymentStatus
+  note: string | null
+  cancelReason: string | null
+  paidAt: string | null
+  createdAt: string
+  updatedAt: string
+  items: OrderItem[]
+}
+
+// ─── POST /orders → 201 ───────────────────────────────────────────────────────
+
+export interface CreateOrderItemInput {
+  variantId: string
+  /** Số nguyên ≥ 1 */
+  quantity: number
+}
+
+/**
+ * BỎ TRỐNG `items` thì BE lấy toàn bộ giỏ hàng VÀ XOÁ SẠCH GIỎ sau khi đặt.
+ * Truyền `items` thì chỉ đặt đúng những dòng đó và GIỮ NGUYÊN giỏ.
+ *
+ * Tồn kho bị trừ atomic trong transaction — hết hàng giữa chừng thì cả đơn
+ * rollback với 400 kèm SKU thiếu hàng.
+ */
+export interface CreateOrderPayload {
+  /** Phải là địa chỉ của chính mình, không thì 404. */
+  addressId: string
+  /** Mặc định 'COD'. */
+  paymentMethod?: PaymentMethod
+  note?: string
+  items?: CreateOrderItemInput[]
+}
+
+export interface OrderMutationResponse extends MessageResponse {
+  order: Order
+}
+
+// ─── GET /orders → 200 ────────────────────────────────────────────────────────
+
+/** limit mặc định 10, tối đa 50. Sắp mới nhất trước. */
+export interface OrderListQuery {
+  page?: number
+  limit?: number
+  status?: OrderStatus
+}
+
+export interface OrderListResponse {
+  orders: Order[]
+  pagination: Pagination
+}
+
+// ─── GET /orders/:id → 200 ────────────────────────────────────────────────────
+
+/** 404 nếu đơn không tồn tại HOẶC không phải của mình. */
+export interface OrderDetailResponse {
+  order: Order
+}
+
+// ─── PATCH /orders/:id/cancel → 200 ───────────────────────────────────────────
+
+/**
+ * Chỉ huỷ được khi đang PENDING / CONFIRMED / SHIPPING — DELIVERED và
+ * CANCELLED thì 400. Huỷ xong BE hoàn lại tồn kho cho từng dòng hàng.
+ */
+export interface CancelOrderPayload {
+  id: string
+  /** Bỏ trống thì BE ghi 'Khách hàng hủy đơn'. */
+  reason?: string
+}

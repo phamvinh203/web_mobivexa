@@ -1,16 +1,19 @@
 import { Routes, Route } from 'react-router-dom'
 import Layout from '../components/common/Layout'
+import ProtectedRoute from './ProtectedRoute'
 import HomePage from '../pages/Home/HomePage'
 import ProductListPage from '../pages/Product/ProductListPage'
 import ProductDetailPage from '../pages/Product/ProductDetailPage'
 import CartPage from '../pages/Cart/CartPage'
 import CheckoutPage from '../pages/Checkout/CheckoutPage'
 import OrderSuccessPage from '../pages/Checkout/OrderSuccessPage'
+import PaymentPage from '../pages/Checkout/PaymentPage'
 import ProfilePage from '../pages/Account/ProfilePage'
+import AddressPage from '../pages/Account/AddressPage'
+import ChangePasswordPage from '../pages/Account/ChangePasswordPage'
+import MyReviewsPage from '../pages/Account/MyReviewsPage'
 import OrderHistoryPage from '../pages/Account/OrderHistoryPage'
 import OrderDetailPage from '../pages/Account/OrderDetailPage'
-import WishlistPage from '../pages/Wishlist/WishlistPage'
-import ComparePage from '../pages/Compare/ComparePage'
 import AboutPage from '../pages/About/AboutPage'
 import ContactPage from '../pages/Contact/ContactPage'
 import BlogListPage from '../pages/Blog/BlogListPage'
@@ -28,20 +31,29 @@ export default function AppRouter() {
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/san-pham" element={<ProductListPage />} />
-        <Route path="/san-pham/:productId" element={<ProductDetailPage />} />
-        <Route path="/danh-muc/:categoryId" element={<ProductListPage />} />
-        <Route path="/gio-hang" element={<CartPage />} />
-        <Route path="/thanh-toan" element={<CheckoutPage />} />
-        <Route path="/dat-hang-thanh-cong" element={<OrderSuccessPage />} />
-        <Route path="/tai-khoan" element={<ProfilePage />} />
-        <Route path="/tai-khoan/don-hang" element={<OrderHistoryPage />} />
-        <Route path="/tai-khoan/don-hang/:orderId" element={<OrderDetailPage />} />
-        <Route path="/yeu-thich" element={<WishlistPage />} />
-        <Route path="/so-sanh" element={<ComparePage />} />
+        <Route path="/san-pham/:slug" element={<ProductDetailPage />} />
+        <Route path="/danh-muc/:categorySlug" element={<ProductListPage />} />
         <Route path="/gioi-thieu" element={<AboutPage />} />
         <Route path="/lien-he" element={<ContactPage />} />
         <Route path="/tin-tuc" element={<BlogListPage />} />
         <Route path="/tin-tuc/:slug" element={<BlogDetailPage />} />
+
+        {/* Cần đăng nhập — mọi API phía sau đều đi qua middleware authenticate của BE */}
+        <Route element={<ProtectedRoute />}>
+          {/* Giỏ hàng giờ nằm ở server và gắn với tài khoản, không xem được khi chưa đăng nhập */}
+          <Route path="/gio-hang" element={<CartPage />} />
+          <Route path="/thanh-toan" element={<CheckoutPage />} />
+          {/* Màn QR chuyển khoản sau khi đặt đơn BANK_TRANSFER */}
+          <Route path="/thanh-toan/:orderId" element={<PaymentPage />} />
+          <Route path="/dat-hang-thanh-cong" element={<OrderSuccessPage />} />
+          <Route path="/tai-khoan" element={<ProfilePage />} />
+          <Route path="/tai-khoan/dia-chi" element={<AddressPage />} />
+          <Route path="/tai-khoan/doi-mat-khau" element={<ChangePasswordPage />} />
+          <Route path="/tai-khoan/danh-gia" element={<MyReviewsPage />} />
+          <Route path="/tai-khoan/don-hang" element={<OrderHistoryPage />} />
+          <Route path="/tai-khoan/don-hang/:orderId" element={<OrderDetailPage />} />
+        </Route>
+
         <Route path="*" element={<NotFoundPage />} />
       </Route>
 

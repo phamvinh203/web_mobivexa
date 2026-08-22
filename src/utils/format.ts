@@ -1,9 +1,9 @@
-export function formatVND(amount: number): string {
-  return `${amount.toLocaleString('vi-VN')}₫`
-}
-
-export function formatSoldCount(count: number): string {
-  return count > 999 ? `${(count / 1000).toFixed(1)}k` : String(count)
+/**
+ * Nhận `number | string`: giá từ BE là Prisma Decimal nên về dưới dạng chuỗi
+ * (xem type Money trong ProductTypes), còn tiền tính ở FE thì là số.
+ */
+export function formatVND(amount: number | string): string {
+  return `${(Number(amount) || 0).toLocaleString('vi-VN')}₫`
 }
 
 export function formatDate(isoDate: string): string {

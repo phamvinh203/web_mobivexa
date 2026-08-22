@@ -3,17 +3,32 @@ import Box from '@mui/material/Box'
 import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
 import Link from '@mui/material/Link'
-import ProductCard from '../Product/ProductCard'
-import type { Product } from '../../mocks/products'
+import ProductGrid from '../Product/ProductGrid'
+import type { ProductCardItem } from '../../services/Product/ProductTypes'
 
 interface ProductSectionProps {
   title: string
   subtitle?: string
-  products: Product[]
+  products: ProductCardItem[]
+  isLoading?: boolean
+  isError?: boolean
+  onRetry?: () => void
   viewAllTo?: string
 }
 
-export default function ProductSection({ title, subtitle, products, viewAllTo = '/san-pham' }: ProductSectionProps) {
+export default function ProductSection({
+  title,
+  subtitle,
+  products,
+  isLoading = false,
+  isError = false,
+  onRetry,
+  viewAllTo = '/san-pham',
+}: ProductSectionProps) {
+  // Rỗng thì ẩn hẳn, đừng để tiêu đề trơ ra. Nhưng lỗi thì PHẢI hiện: trước đây
+  // API chết là cả trang chủ trắng trơn mà không nói gì.
+  if (!isLoading && !isError && products.length === 0) return null
+
   return (
     <Container sx={{ py: 4 }}>
       <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', mb: 2.5, gap: 2 }}>
@@ -32,11 +47,7 @@ export default function ProductSection({ title, subtitle, products, viewAllTo = 
         </Link>
       </Box>
 
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 2 }}>
-        {products.map((product) => (
-          <ProductCard key={product.id} product={product} />
-        ))}
-      </Box>
+      <ProductGrid products={products} isLoading={isLoading} isError={isError} onRetry={onRetry} skeletonCount={8} />
     </Container>
   )
 }

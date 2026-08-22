@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useParams, useNavigate, Link as RouterLink } from 'react-router-dom'
-import { toast } from 'react-toastify'
+import { useQuery } from '@tanstack/react-query'
 import Box from '@mui/material/Box'
 import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
@@ -12,37 +12,69 @@ import Chip from '@mui/material/Chip'
 import Divider from '@mui/material/Divider'
 import Tabs from '@mui/material/Tabs'
 import Tab from '@mui/material/Tab'
-import StarRoundedIcon from '@mui/icons-material/StarRounded'
+import Skeleton from '@mui/material/Skeleton'
 import RemoveRoundedIcon from '@mui/icons-material/RemoveRounded'
 import AddRoundedIcon from '@mui/icons-material/AddRounded'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
+import ImageNotSupportedOutlinedIcon from '@mui/icons-material/ImageNotSupportedOutlined'
 import LocalShippingRoundedIcon from '@mui/icons-material/LocalShippingRounded'
 import VerifiedRoundedIcon from '@mui/icons-material/VerifiedRounded'
 import AutorenewRoundedIcon from '@mui/icons-material/AutorenewRounded'
-import FavoriteRoundedIcon from '@mui/icons-material/FavoriteRounded'
-import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded'
-import CompareRoundedIcon from '@mui/icons-material/CompareRounded'
-import { CATEGORY_STYLE } from '../../components/Product/categoryStyle'
 import ProductSection from '../../components/Home/ProductSection'
-import { PRODUCTS } from '../../mocks/products'
-import { CATEGORY_DESCRIPTION, CATEGORY_SPECS } from '../../mocks/productSpecs'
-import { formatSoldCount, formatVND } from '../../utils/format'
+import ProductReviews from '../../components/Review/ProductReviews'
+import { getProductBySlug, getProducts, productKeys } from '../../services/Product/ProductService'
+import type { ProductDetail, ProductVariant } from '../../services/Product/ProductTypes'
+import {
+  cloudinaryThumb,
+  getActiveVariants,
+  getDisplayVariant,
+  getVariantPrice,
+} from '../../services/Product/productHelpers'
+import { getProductReviewSummary, reviewKeys } from '../../services/Review/ReviewService'
+import { useAddToCart } from '../../hooks/useCart'
+import { formatVND } from '../../utils/format'
 import { BRAND } from '../../config/brand'
-import { useWishlist } from '../../context/WishlistContext'
-import { useCompare } from '../../context/CompareContext'
+
+/** Ảnh lớn ~440px và thumbnail 64px — xin Cloudinary bản vừa đủ thay vì ảnh gốc. */
+const HERO_WIDTH = 800
+const THUMB_WIDTH = 128
+
+/** Nhãn phiên bản ghép từ các thuộc tính có giá trị; không có gì thì rơi về SKU. */
+function variantLabel(variant: ProductVariant): string {
+  const parts = [variant.color, variant.storage, variant.ram].filter(Boolean)
+  return parts.length > 0 ? parts.join(' · ') : variant.sku
+}
 
 export default function ProductDetailPage() {
-  const { productId } = useParams<{ productId: string }>()
-  const navigate = useNavigate()
-  const product = PRODUCTS.find((p) => p.id === productId)
+  const { slug } = useParams<{ slug: string }>()
 
-  const [quantity, setQuantity] = useState(1)
-  const [tab, setTab] = useState(0)
+  const { data, isPending, isError } = useQuery({
+    queryKey: productKeys.detail(slug ?? ''),
+    queryFn: () => getProductBySlug(slug as string),
+    enabled: Boolean(slug),
+    retry: false, // 404 thì đừng thử lại 3 lần
+  })
+  const product = data?.product
 
-  const { isWishlisted, toggleWishlist } = useWishlist()
-  const { isComparing, toggleCompare } = useCompare()
+  if (isPending) {
+    return (
+      <Container sx={{ py: 4 }}>
+        <Skeleton width={280} height={24} sx={{ mb: 2 }} />
+        <Box sx={{ display: 'flex', gap: { xs: 3, md: 5 }, flexDirection: { xs: 'column', md: 'row' } }}>
+          <Skeleton variant="rounded" sx={{ flex: 1, maxWidth: { md: 440 }, aspectRatio: '1 / 1' }} />
+          <Box sx={{ flex: 1 }}>
+            <Skeleton height={48} width="80%" />
+            <Skeleton height={40} width="40%" sx={{ mt: 2 }} />
+            <Skeleton height={80} sx={{ mt: 2 }} />
+            <Skeleton variant="rounded" height={48} width={240} sx={{ mt: 3 }} />
+          </Box>
+        </Box>
+      </Container>
+    )
+  }
 
-  if (!product) {
+  // BE trả 404 cho cả sản phẩm không tồn tại lẫn sản phẩm đã bị ẩn
+  if (isError || !product) {
     return (
       <Container sx={{ py: 8, textAlign: 'center' }}>
         <Typography variant="h5" sx={{ fontWeight: 800, mb: 1 }}>
@@ -55,25 +87,57 @@ export default function ProductDetailPage() {
     )
   }
 
-  const style = CATEGORY_STYLE[product.category]
-  const Icon = style.icon
-  const discountPercent = product.originalPrice
-    ? Math.round((1 - product.price / product.originalPrice) * 100)
-    : 0
-  const specs = CATEGORY_SPECS[product.category]
-  const description = CATEGORY_DESCRIPTION[product.category]
-  const wishlisted = isWishlisted(product.id)
-  const comparing = isComparing(product.id)
+  // Reset bằng key thay vì useEffect: đổi sản phẩm là component dựng lại từ đầu,
+  // phiên bản/ảnh/số lượng tự về mặc định mà không cần đồng bộ tay.
+  return <ProductDetailContent key={product.id} product={product} />
+}
 
-  const related = PRODUCTS.filter((p) => p.category === product.category && p.id !== product.id).slice(0, 4)
+function ProductDetailContent({ product }: { product: ProductDetail }) {
+  const navigate = useNavigate()
+  const { addToCart, isPending: addingToCart } = useAddToCart()
+  const [tab, setTab] = useState(0)
+  const [quantity, setQuantity] = useState(1)
+  const [variantId, setVariantId] = useState<string | null>(() => getDisplayVariant(product)?.id ?? null)
+  const [imageIndex, setImageIndex] = useState(0)
+
+  // Một object dùng cho cả queryKey lẫn queryFn — viết hai lần thì key mô tả
+  // sai thứ vừa fetch nếu sau này chỉ sửa một chỗ.
+  const relatedQueryParams = { category: product.category.slug, limit: 5 }
+  // Cùng queryKey với ProductReviews nên TanStack dùng chung một request,
+  // chỉ để lấy số hiện trên nhãn tab.
+  const reviewSummary = useQuery({
+    queryKey: reviewKeys.productSummary(product.slug),
+    queryFn: () => getProductReviewSummary(product.slug),
+  })
+
+  const relatedQuery = useQuery({
+    queryKey: productKeys.list(relatedQueryParams),
+    queryFn: () => getProducts(relatedQueryParams),
+  })
+
+  const activeVariants = getActiveVariants(product)
+  const selectedVariant = activeVariants.find((v) => v.id === variantId) ?? activeVariants[0] ?? null
+  // Dùng chung công thức giảm giá với ProductCard, đừng tự tính lại ở đây
+  const price = selectedVariant ? getVariantPrice(selectedVariant) : null
+  const discountPercent = price?.discountPercent ?? 0
+  const stock = selectedVariant?.stock ?? 0
+
+  const images = product.images
+  const currentImage = images[imageIndex] ?? null
+  const related = (relatedQuery.data?.products ?? []).filter((p) => p.id !== product.id).slice(0, 4)
 
   const handleAddToCart = () => {
-    toast.success(`Đã thêm ${quantity} "${product.name}" vào giỏ hàng`)
+    if (selectedVariant) void addToCart(selectedVariant.id, quantity)
   }
 
-  const handleBuyNow = () => {
-    toast.success('Đang chuyển đến trang thanh toán...')
-    navigate('/thanh-toan')
+  /**
+   * Phải thêm vào giỏ TRƯỚC rồi mới sang thanh toán: CheckoutPage đặt cả giỏ,
+   * nên nếu chỉ điều hướng thì giỏ rỗng sẽ bị đá ngược về /gio-hang.
+   */
+  const handleBuyNow = async () => {
+    if (!selectedVariant) return
+    const added = await addToCart(selectedVariant.id, quantity)
+    if (added) navigate('/thanh-toan')
   }
 
   return (
@@ -82,85 +146,130 @@ export default function ProductDetailPage() {
         <Link component={RouterLink} to="/" underline="hover" color="inherit">
           Trang chủ
         </Link>
-        <Link component={RouterLink} to={`/danh-muc/${product.category}`} underline="hover" color="inherit">
-          Sản phẩm
+        <Link component={RouterLink} to={`/danh-muc/${product.category.slug}`} underline="hover" color="inherit">
+          {product.category.name}
         </Link>
         <Typography color="text.primary">{product.name}</Typography>
       </Breadcrumbs>
 
       <Box sx={{ display: 'flex', gap: { xs: 3, md: 5 }, flexDirection: { xs: 'column', md: 'row' } }}>
+        {/* ── Ảnh ── */}
         <Box sx={{ flex: 1, maxWidth: { md: 440 } }}>
           <Box
             sx={{
               position: 'relative',
               aspectRatio: '1 / 1',
               borderRadius: 4,
-              background: style.gradient,
+              bgcolor: BRAND.paper,
+              overflow: 'hidden',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <Icon sx={{ fontSize: 140, color: 'rgba(255,255,255,0.85)' }} />
+            {currentImage ? (
+              <Box
+                component="img"
+                src={cloudinaryThumb(currentImage.url, HERO_WIDTH)}
+                alt={product.name}
+                sx={{ width: '100%', height: '100%', objectFit: 'contain' }}
+              />
+            ) : (
+              <ImageNotSupportedOutlinedIcon sx={{ fontSize: 96, color: 'text.disabled' }} />
+            )}
             {discountPercent > 0 && (
               <Chip label={`-${discountPercent}%`} color="error" sx={{ position: 'absolute', top: 16, left: 16, fontWeight: 700 }} />
             )}
           </Box>
 
-          <Box sx={{ display: 'flex', gap: 1.5, mt: 1.5 }}>
-            {[0, 1, 2, 3].map((i) => (
-              <Box
-                key={i}
-                sx={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: 2,
-                  background: style.gradient,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  border: '2px solid',
-                  borderColor: i === 0 ? BRAND.teal : 'transparent',
-                  cursor: 'pointer',
-                }}
-              >
-                <Icon sx={{ fontSize: 28, color: 'rgba(255,255,255,0.85)' }} />
-              </Box>
-            ))}
-          </Box>
+          {images.length > 1 && (
+            <Box sx={{ display: 'flex', gap: 1.5, mt: 1.5, flexWrap: 'wrap' }}>
+              {images.map((image, i) => (
+                <Box
+                  key={image.id}
+                  onClick={() => setImageIndex(i)}
+                  sx={{
+                    width: 64,
+                    height: 64,
+                    borderRadius: 2,
+                    overflow: 'hidden',
+                    bgcolor: BRAND.paper,
+                    border: '2px solid',
+                    borderColor: i === imageIndex ? BRAND.teal : 'transparent',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Box
+                    component="img"
+                    src={cloudinaryThumb(image.url, THUMB_WIDTH)}
+                    alt=""
+                    loading="lazy"
+                    sx={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                  />
+                </Box>
+              ))}
+            </Box>
+          )}
         </Box>
 
+        {/* ── Thông tin ── */}
         <Box sx={{ flex: 1 }}>
-          {product.badge && (
-            <Chip
-              size="small"
-              label={product.badge === 'hot' ? 'Hot' : product.badge === 'new' ? 'Mới' : 'Khuyến mãi'}
-              color={product.badge === 'new' ? 'info' : 'error'}
-              sx={{ fontWeight: 700, mb: 1 }}
-            />
-          )}
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 1 }}>
+            {product.isFeatured && (
+              <Chip size="small" label="Nổi bật" sx={{ fontWeight: 700, bgcolor: BRAND.teal, color: '#fff' }} />
+            )}
+            {product.productTags.map(({ tag }) => (
+              <Chip key={tag.id} size="small" label={tag.name} variant="outlined" sx={{ fontWeight: 600 }} />
+            ))}
+          </Box>
+
           <Typography variant="h4" sx={{ fontWeight: 800 }}>
             {product.name}
           </Typography>
 
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 1.5 }}>
-            <StarRoundedIcon sx={{ fontSize: 20, color: '#F5A623' }} />
-            <Typography sx={{ fontWeight: 700 }}>{product.rating}</Typography>
-            <Typography sx={{ color: 'text.secondary' }}>· Đã bán {formatSoldCount(product.soldCount)}</Typography>
-          </Box>
+          <Typography sx={{ color: 'text.secondary', mt: 1 }}>
+            Thương hiệu <strong>{product.brand.name}</strong>
+            {selectedVariant && ` · SKU ${selectedVariant.sku}`}
+          </Typography>
 
           <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, mt: 2, flexWrap: 'wrap' }}>
             <Typography variant="h4" sx={{ fontWeight: 800, color: 'error.main' }}>
-              {formatVND(product.price)}
+              {formatVND(price?.salePrice ?? 0)}
             </Typography>
-            {product.originalPrice && (
+            {price && discountPercent > 0 && (
               <Typography sx={{ color: 'text.secondary', textDecoration: 'line-through' }}>
-                {formatVND(product.originalPrice)}
+                {formatVND(price.originalPrice)}
               </Typography>
             )}
           </Box>
 
-          <Typography sx={{ color: 'text.secondary', mt: 2, maxWidth: 460 }}>{description}</Typography>
+          {/* Mỗi phiên bản có giá và tồn kho riêng — chọn xong mới biết mua được không */}
+          {activeVariants.length > 0 && (
+            <Box sx={{ mt: 3 }}>
+              <Typography sx={{ fontWeight: 600, mb: 1 }}>Phiên bản</Typography>
+              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                {activeVariants.map((variant) => (
+                  <Button
+                    key={variant.id}
+                    onClick={() => {
+                      setVariantId(variant.id)
+                      setQuantity(1)
+                    }}
+                    disabled={variant.stock === 0}
+                    variant={variant.id === selectedVariant?.id ? 'contained' : 'outlined'}
+                    sx={{ borderRadius: 999, textTransform: 'none' }}
+                  >
+                    {variantLabel(variant)}
+                    {variant.stock === 0 && ' (hết)'}
+                  </Button>
+                ))}
+              </Box>
+            </Box>
+          )}
+
+          <Typography sx={{ color: stock > 0 ? 'text.secondary' : 'error.main', mt: 2, fontWeight: 600 }}>
+            {stock > 0 ? `Còn ${stock} sản phẩm` : 'Hết hàng'}
+          </Typography>
 
           <Divider sx={{ my: 3 }} />
 
@@ -171,7 +280,13 @@ export default function ProductDetailPage() {
                 <RemoveRoundedIcon fontSize="small" />
               </IconButton>
               <Typography sx={{ width: 32, textAlign: 'center', fontWeight: 700 }}>{quantity}</Typography>
-              <IconButton size="small" onClick={() => setQuantity((q) => q + 1)} aria-label="Tăng số lượng">
+              {/* Chặn ngay ở đây thay vì để BE trả lỗi lúc thêm vào giỏ */}
+              <IconButton
+                size="small"
+                onClick={() => setQuantity((q) => Math.min(stock, q + 1))}
+                disabled={quantity >= stock}
+                aria-label="Tăng số lượng"
+              >
                 <AddRoundedIcon fontSize="small" />
               </IconButton>
             </Box>
@@ -183,6 +298,7 @@ export default function ProductDetailPage() {
               size="large"
               startIcon={<ShoppingCartOutlinedIcon />}
               onClick={handleAddToCart}
+              disabled={stock === 0 || addingToCart}
               sx={{ borderRadius: 999, px: 3, flex: { xs: '1 1 100%', sm: '0 1 auto' } }}
             >
               Thêm vào giỏ
@@ -191,36 +307,11 @@ export default function ProductDetailPage() {
               variant="contained"
               size="large"
               onClick={handleBuyNow}
+              disabled={stock === 0}
               sx={{ borderRadius: 999, px: 4, flex: { xs: '1 1 100%', sm: '0 1 auto' } }}
             >
               Mua ngay
             </Button>
-            <IconButton
-              size="large"
-              onClick={() => toggleWishlist(product.id, product.name)}
-              aria-label={wishlisted ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
-              sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '50%' }}
-            >
-              {wishlisted ? (
-                <FavoriteRoundedIcon sx={{ color: 'error.main' }} />
-              ) : (
-                <FavoriteBorderRoundedIcon />
-              )}
-            </IconButton>
-            <IconButton
-              size="large"
-              onClick={() => toggleCompare(product)}
-              aria-label={comparing ? 'Bỏ so sánh' : 'Thêm vào so sánh'}
-              sx={{
-                border: '1px solid',
-                borderColor: comparing ? BRAND.teal : 'divider',
-                borderRadius: '50%',
-                bgcolor: comparing ? BRAND.teal : 'transparent',
-                '&:hover': { bgcolor: comparing ? BRAND.teal : undefined },
-              }}
-            >
-              <CompareRoundedIcon sx={{ color: comparing ? '#fff' : 'text.primary' }} />
-            </IconButton>
           </Box>
 
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25, mt: 3, bgcolor: BRAND.paper, borderRadius: 3, p: 2 }}>
@@ -244,34 +335,44 @@ export default function ProductDetailPage() {
         <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>
           <Tab label="Thông số kỹ thuật" />
           <Tab label="Mô tả sản phẩm" />
+          <Tab label={`Đánh giá${reviewSummary.data ? ` (${reviewSummary.data.totalCount})` : ''}`} />
         </Tabs>
 
         {tab === 0 && (
           <Box sx={{ py: 3, maxWidth: 640 }}>
-            {specs.map((spec) => (
-              <Box
-                key={spec.label}
-                sx={{ display: 'flex', py: 1.25, borderBottom: '1px solid', borderColor: 'divider' }}
-              >
-                <Typography sx={{ width: 180, color: 'text.secondary', flexShrink: 0 }}>{spec.label}</Typography>
-                <Typography sx={{ fontWeight: 600 }}>{spec.value}</Typography>
-              </Box>
-            ))}
+            {product.specs.length > 0 ? (
+              product.specs.map((spec) => (
+                <Box key={spec.id} sx={{ display: 'flex', py: 1.25, borderBottom: '1px solid', borderColor: 'divider' }}>
+                  <Typography sx={{ width: 180, color: 'text.secondary', flexShrink: 0 }}>{spec.label}</Typography>
+                  <Typography sx={{ fontWeight: 600 }}>{spec.value}</Typography>
+                </Box>
+              ))
+            ) : (
+              <Typography sx={{ color: 'text.secondary' }}>Sản phẩm chưa có thông số kỹ thuật.</Typography>
+            )}
           </Box>
         )}
 
         {tab === 1 && (
           <Box sx={{ py: 3, maxWidth: 640 }}>
-            <Typography sx={{ color: 'text.secondary', lineHeight: 1.8 }}>{description}</Typography>
+            <Typography sx={{ color: 'text.secondary', lineHeight: 1.8, whiteSpace: 'pre-line' }}>
+              {product.description || 'Sản phẩm chưa có mô tả.'}
+            </Typography>
           </Box>
         )}
+
+        {tab === 2 && <ProductReviews slug={product.slug} />}
       </Box>
 
-      {related.length > 0 && (
-        <Box sx={{ mt: 4 }}>
-          <ProductSection title="Sản phẩm liên quan" products={related} />
-        </Box>
-      )}
+      {/* ProductSection tự ẩn khi rỗng, không cần bọc thêm điều kiện ở đây */}
+      <Box sx={{ mt: 4 }}>
+        <ProductSection
+          title="Sản phẩm liên quan"
+          products={related}
+          isLoading={relatedQuery.isPending}
+          viewAllTo={`/danh-muc/${product.category.slug}`}
+        />
+      </Box>
     </Container>
   )
 }

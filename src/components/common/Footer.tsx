@@ -4,11 +4,13 @@ import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
 import Link from '@mui/material/Link'
 import { BRAND } from '../../config/brand'
-import { CATEGORIES } from '../../mocks/categories'
+import { useCategories } from '../../hooks/useCategories'
 
 const SUPPORT_LINKS = ['Hướng dẫn mua hàng', 'Chính sách đổi trả', 'Chính sách bảo hành', 'Câu hỏi thường gặp']
 
 export default function Footer() {
+  const { categories } = useCategories()
+
   return (
     <Box component="footer" sx={{ bgcolor: BRAND.ink, color: '#fff', mt: 8 }}>
       <Container sx={{ py: 6, display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between' }}>
@@ -34,8 +36,14 @@ export default function Footer() {
             Danh mục
           </Typography>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            {CATEGORIES.map((category) => (
-              <Link key={category.id} href="#" underline="hover" sx={{ color: 'grey.400', '&:hover': { color: '#fff' } }}>
+            {categories.map((category) => (
+              <Link
+                key={category.id}
+                component={RouterLink}
+                to={`/danh-muc/${category.slug}`}
+                underline="hover"
+                sx={{ color: 'grey.400', '&:hover': { color: '#fff' } }}
+              >
                 {category.name}
               </Link>
             ))}

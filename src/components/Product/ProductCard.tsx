@@ -1,53 +1,43 @@
 import { Link as RouterLink } from 'react-router-dom'
-import { toast } from 'react-toastify'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import IconButton from '@mui/material/IconButton'
 import Chip from '@mui/material/Chip'
-import StarRoundedIcon from '@mui/icons-material/StarRounded'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
-import FavoriteRoundedIcon from '@mui/icons-material/FavoriteRounded'
-import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded'
-import CompareRoundedIcon from '@mui/icons-material/CompareRounded'
-import type { Product } from '../../mocks/products'
-import { formatSoldCount, formatVND } from '../../utils/format'
-import { CATEGORY_STYLE } from './categoryStyle'
-import { useWishlist } from '../../context/WishlistContext'
-import { useCompare } from '../../context/CompareContext'
+import ImageNotSupportedOutlinedIcon from '@mui/icons-material/ImageNotSupportedOutlined'
+import type { ProductCardItem } from '../../services/Product/ProductTypes'
+import {
+  cloudinaryThumb,
+  getCoverImageUrl,
+  getDisplayPrice,
+  getDisplayVariant,
+  getTotalStock,
+} from '../../services/Product/productHelpers'
+import { useAddToCart } from '../../hooks/useCart'
+import { formatVND } from '../../utils/format'
 import { BRAND } from '../../config/brand'
 
+/** Ô ảnh rộng ~200px; xin Cloudinary bản 400px cho màn hình retina. */
+const THUMB_WIDTH = 400
+
 interface ProductCardProps {
-  product: Product
+  product: ProductCardItem
 }
 
 export default function ProductCard({ product }: ProductCardProps) {
-  const style = CATEGORY_STYLE[product.category]
-  const Icon = style.icon
-  const discountPercent = product.originalPrice
-    ? Math.round((1 - product.price / product.originalPrice) * 100)
-    : 0
+  const price = getDisplayPrice(product)
+  const coverUrl = getCoverImageUrl(product)
+  const outOfStock = getTotalStock(product) === 0
+  const { addToCart, isPending } = useAddToCart()
 
-  const { isWishlisted, toggleWishlist } = useWishlist()
-  const { isComparing, toggleCompare } = useCompare()
-  const wishlisted = isWishlisted(product.id)
-  const comparing = isComparing(product.id)
-
+  // Card chỉ hiện một giá — thêm đúng phiên bản đang được hiển thị (rẻ nhất).
+  // Muốn chọn phiên bản khác thì vào trang chi tiết.
   const handleAddToCart = (event: React.MouseEvent) => {
     event.preventDefault()
     event.stopPropagation()
-    toast.success(`Đã thêm "${product.name}" vào giỏ hàng`)
-  }
 
-  const handleToggleWishlist = (event: React.MouseEvent) => {
-    event.preventDefault()
-    event.stopPropagation()
-    toggleWishlist(product.id, product.name)
-  }
-
-  const handleToggleCompare = (event: React.MouseEvent) => {
-    event.preventDefault()
-    event.stopPropagation()
-    toggleCompare(product)
+    const variant = getDisplayVariant(product)
+    if (variant) void addToCart(variant.id)
   }
 
   return (
@@ -64,52 +54,56 @@ export default function ProductCard({ product }: ProductCardProps) {
       }}
     >
       <RouterLink
-        to={`/san-pham/${product.id}`}
+        to={`/san-pham/${product.slug}`}
         aria-label={product.name}
         style={{ position: 'absolute', inset: 0, zIndex: 1 }}
       />
 
-      <Box sx={{ position: 'relative', aspectRatio: '1 / 1', background: style.gradient }}>
-        <Icon sx={{ position: 'absolute', inset: 0, m: 'auto', fontSize: 64, color: 'rgba(255,255,255,0.85)' }} />
+      <Box sx={{ position: 'relative', aspectRatio: '1 / 1', bgcolor: BRAND.paper }}>
+        {coverUrl ? (
+          <Box
+            component="img"
+            src={cloudinaryThumb(coverUrl, THUMB_WIDTH)}
+            alt={product.name}
+            loading="lazy"
+            sx={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+          />
+        ) : (
+          <ImageNotSupportedOutlinedIcon
+            sx={{ position: 'absolute', inset: 0, m: 'auto', fontSize: 48, color: 'text.disabled' }}
+          />
+        )}
 
         <Box sx={{ position: 'absolute', top: 8, left: 8, display: 'flex', flexDirection: 'column', gap: 0.5, alignItems: 'flex-start' }}>
-          {discountPercent > 0 && <Chip label={`-${discountPercent}%`} size="small" color="error" sx={{ fontWeight: 700 }} />}
-          {product.badge === 'new' && <Chip label="Mới" size="small" color="info" sx={{ fontWeight: 700 }} />}
-          {product.badge === 'hot' && (
-            <Chip label="Hot" size="small" sx={{ fontWeight: 700, bgcolor: '#fff', color: 'error.main' }} />
+          {price && price.discountPercent > 0 && (
+            <Chip label={`-${price.discountPercent}%`} size="small" color="error" sx={{ fontWeight: 700 }} />
+          )}
+          {product.isFeatured && (
+            <Chip label="Nổi bật" size="small" sx={{ fontWeight: 700, bgcolor: BRAND.teal, color: '#fff' }} />
           )}
         </Box>
 
-        <Box sx={{ position: 'absolute', top: 8, right: 8, zIndex: 2, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-          <IconButton
-            size="small"
-            onClick={handleToggleWishlist}
-            sx={{ bgcolor: '#fff', boxShadow: 2, '&:hover': { bgcolor: '#fff' } }}
-            aria-label={wishlisted ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
-          >
-            {wishlisted ? (
-              <FavoriteRoundedIcon fontSize="small" sx={{ color: 'error.main' }} />
-            ) : (
-              <FavoriteBorderRoundedIcon fontSize="small" />
-            )}
-          </IconButton>
-          <IconButton
-            size="small"
-            onClick={handleToggleCompare}
+        {outOfStock && (
+          <Box
             sx={{
-              bgcolor: comparing ? BRAND.teal : '#fff',
-              boxShadow: 2,
-              '&:hover': { bgcolor: comparing ? BRAND.teal : '#fff' },
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              bgcolor: 'rgba(255,255,255,.7)',
+              fontWeight: 700,
+              color: 'text.secondary',
             }}
-            aria-label={comparing ? 'Bỏ so sánh' : 'Thêm vào so sánh'}
           >
-            <CompareRoundedIcon fontSize="small" sx={{ color: comparing ? '#fff' : 'text.primary' }} />
-          </IconButton>
-        </Box>
+            Hết hàng
+          </Box>
+        )}
 
         <IconButton
           size="small"
           onClick={handleAddToCart}
+          disabled={outOfStock || isPending}
           sx={{ position: 'absolute', bottom: 8, right: 8, zIndex: 2, bgcolor: '#fff', boxShadow: 2, '&:hover': { bgcolor: '#fff' } }}
           aria-label="Thêm vào giỏ hàng"
         >
@@ -118,6 +112,10 @@ export default function ProductCard({ product }: ProductCardProps) {
       </Box>
 
       <Box sx={{ p: 1.5 }}>
+        <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+          {product.brand.name}
+        </Typography>
+
         <Typography
           variant="body2"
           sx={{
@@ -132,21 +130,23 @@ export default function ProductCard({ product }: ProductCardProps) {
           {product.name}
         </Typography>
 
-        <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mt: 1, flexWrap: 'wrap' }}>
-          <Typography sx={{ fontWeight: 800, color: 'error.main' }}>{formatVND(product.price)}</Typography>
-          {product.originalPrice && (
-            <Typography variant="caption" sx={{ color: 'text.secondary', textDecoration: 'line-through' }}>
-              {formatVND(product.originalPrice)}
+        {/* Sản phẩm không có phiên bản nào thì BE vẫn trả về, nên phải chịu được price = null */}
+        {price ? (
+          <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mt: 1, flexWrap: 'wrap' }}>
+            <Typography sx={{ fontWeight: 800, color: 'error.main' }}>
+              {formatVND(price.salePrice)}
             </Typography>
-          )}
-        </Box>
-
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5 }}>
-          <StarRoundedIcon sx={{ fontSize: 16, color: '#F5A623' }} />
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            {product.rating} · Đã bán {formatSoldCount(product.soldCount)}
+            {price.discountPercent > 0 && (
+              <Typography variant="caption" sx={{ color: 'text.secondary', textDecoration: 'line-through' }}>
+                {formatVND(price.originalPrice)}
+              </Typography>
+            )}
+          </Box>
+        ) : (
+          <Typography variant="caption" sx={{ color: 'text.secondary', mt: 1, display: 'block' }}>
+            Chưa có giá
           </Typography>
-        </Box>
+        )}
       </Box>
     </Box>
   )

@@ -1,6 +1,6 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { clearAuthSession, getAccessToken, getRefreshToken, setTokens } from '../utils/auth'
-import type { RefreshResponse } from '../services/Auth/AuthTypes'
+import type { RefreshPayload, RefreshResponse } from '../services/Auth/AuthTypes'
 
 const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 
@@ -22,6 +22,17 @@ interface RetriableConfig extends InternalAxiosRequestConfig {
 // phải access token hết hạn — thử refresh sẽ luôn hỏng và đá người dùng về /login.
 const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/forgot-password', '/auth/reset-password']
 
+/**
+ * AuthProvider đăng ký hàm này lúc mount. Interceptor nằm ngoài cây React nên
+ * không gọi thẳng context được; đi qua callback thì việc dọn state và điều
+ * hướng vẫn do React lo, không phải nạp lại cả bundle bằng window.location.
+ */
+let onSessionExpired: (() => void) | null = null
+
+export function setSessionExpiredHandler(handler: (() => void) | null): void {
+  onSessionExpired = handler
+}
+
 let refreshPromise: Promise<string> | null = null
 
 // Dùng axios "trần" (không qua axiosInstance) để tránh vòng lặp gọi lại interceptor khi refresh token cũng hết hạn.
@@ -31,8 +42,9 @@ async function refreshAccessToken(): Promise<string> {
     throw new Error('Không có refresh token')
   }
 
-  const { data } = await axios.post<RefreshResponse>(`${baseURL}/auth/refresh`, { refreshToken })
-  setTokens(data.accessToken, data.refreshToken)
+  const payload: RefreshPayload = { refreshToken }
+  const { data } = await axios.post<RefreshResponse>(`${baseURL}/auth/refresh`, payload)
+  setTokens(data)
   return data.accessToken
 }
 
@@ -57,7 +69,13 @@ axiosInstance.interceptors.response.use(
       } catch (refreshError) {
         refreshPromise = null
         clearAuthSession()
-        window.location.href = '/login'
+
+        if (onSessionExpired) {
+          onSessionExpired()
+        } else {
+          // Provider chưa mount (hỏng ngay lúc khởi động) — dùng cách thô
+          window.location.href = '/login'
+        }
         return Promise.reject(refreshError)
       }
     }
