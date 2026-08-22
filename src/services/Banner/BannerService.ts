@@ -20,8 +20,11 @@ export async function getBanners(query: BannerListQuery = {}): Promise<BannerLis
 }
 
 /**
- * Danh sách vị trí kèm nhãn tiếng Việt do BE sinh từ enum Prisma — thêm vị trí
- * mới ở BE thì FE tự có, không phải sửa hằng số.
+ * Danh sách vị trí kèm nhãn tiếng Việt do BE sinh từ enum Prisma.
+ *
+ * Chưa có UI nào dùng: storefront chỉ đọc banner theo vị trí có sẵn. Giữ lại
+ * cho đủ hợp đồng API công khai. Lưu ý thêm vị trí mới ở BE vẫn phải sửa union
+ * BannerPosition và groupByPosition ở FE, endpoint này không tự lo được.
  */
 export async function getBannerPositions(): Promise<BannerPositionsResponse> {
   const { data } = await axiosInstance.get<BannerPositionsResponse>('/banners/positions')

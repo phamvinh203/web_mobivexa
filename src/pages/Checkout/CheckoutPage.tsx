@@ -1,71 +1,119 @@
-import { useNavigate } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
+import { useState } from 'react'
+import { useNavigate, Link as RouterLink, Navigate } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'react-toastify'
 import Box from '@mui/material/Box'
 import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
 import TextField from '@mui/material/TextField'
-import MenuItem from '@mui/material/MenuItem'
 import RadioGroup from '@mui/material/RadioGroup'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import Radio from '@mui/material/Radio'
+import Button from '@mui/material/Button'
+import Chip from '@mui/material/Chip'
+import Skeleton from '@mui/material/Skeleton'
 import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded'
 import AccountBalanceRoundedIcon from '@mui/icons-material/AccountBalanceRounded'
-import QrCode2RoundedIcon from '@mui/icons-material/QrCode2Rounded'
 import CheckoutReviewRow from '../../components/Checkout/CheckoutReviewRow'
 import OrderSummaryCard from '../../components/Cart/OrderSummaryCard'
-import { PRODUCTS } from '../../mocks/products'
-import { INITIAL_CART } from '../../mocks/cart'
-import { validateFullName } from '../../utils/validators'
+import QueryErrorAlert from '../../components/common/QueryErrorAlert'
+import { cartKeys } from '../../services/Cart/CartService'
+import { createOrder, orderKeys } from '../../services/Order/OrderService'
+import type { PaymentMethod } from '../../services/Order/OrderTypes'
+import { PAYMENT_METHOD_LABEL, SHIPPING_FEE } from '../../config/orderStatus'
+import { getAddresses, userKeys } from '../../services/User/UserService'
+import { useCart } from '../../hooks/useCart'
+import { toastApiError } from '../../utils/apiError'
 import { BRAND } from '../../config/brand'
 
-const CITIES = ['TP. Hồ Chí Minh', 'Hà Nội', 'Đà Nẵng', 'Cần Thơ', 'Hải Phòng', 'Bình Dương']
-
-interface CheckoutFormValues {
-  fullName: string
-  phone: string
-  address: string
-  city: string
-  note: string
-  paymentMethod: 'cod' | 'bank' | 'ewallet'
+/**
+ * BE chỉ hỗ trợ hai phương thức này. Nhãn đọc từ PAYMENT_METHOD_LABEL để trang
+ * thanh toán và các trang đơn hàng luôn gọi cùng một tên; ở đây chỉ khai icon.
+ */
+const PAYMENT_METHOD_ICON: Record<PaymentMethod, typeof PaymentsRoundedIcon> = {
+  COD: PaymentsRoundedIcon,
+  BANK_TRANSFER: AccountBalanceRoundedIcon,
 }
 
-const FREE_SHIPPING_THRESHOLD = 500000
-const SHIPPING_FEE = 30000
+const PAYMENT_METHODS = Object.keys(PAYMENT_METHOD_ICON) as PaymentMethod[]
 
 export default function CheckoutPage() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const { items, subtotal, isPending: cartPending, isError: cartError, refetch } = useCart()
 
-  const rows = INITIAL_CART.map((item) => ({
-    item,
-    product: PRODUCTS.find((p) => p.id === item.productId),
-  })).filter((row): row is { item: (typeof INITIAL_CART)[number]; product: NonNullable<typeof row.product> } =>
-    Boolean(row.product),
-  )
+  const addressQuery = useQuery({ queryKey: userKeys.addresses, queryFn: getAddresses })
+  const addresses = addressQuery.data?.addresses ?? []
 
-  const subtotal = rows.reduce((sum, row) => sum + row.product.price * row.item.quantity, 0)
-  const shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE
-  const total = subtotal + shippingFee
+  const [addressId, setAddressId] = useState<string | null>(null)
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD')
+  const [note, setNote] = useState('')
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<CheckoutFormValues>({
-    defaultValues: {
-      fullName: '',
-      phone: '',
-      address: '',
-      city: CITIES[0],
-      note: '',
-      paymentMethod: 'cod',
+  // BE sắp địa chỉ mặc định lên đầu nên phần tử [0] là lựa chọn hợp lý ban đầu
+  const selectedAddressId = addressId ?? addresses[0]?.id ?? null
+
+  const orderMutation = useMutation({
+    mutationFn: createOrder,
+    onSuccess: ({ order }) => {
+      // Không truyền `items` nên BE đã đặt cả giỏ VÀ xoá sạch giỏ
+      queryClient.invalidateQueries({ queryKey: cartKeys.all })
+      // Đơn vừa tạo đã đầy đủ — seed thẳng vào cache để trang thành công không
+      // phải GET lại và nháy skeleton ngay lúc xác nhận đặt hàng
+      queryClient.setQueryData(orderKeys.detail(order.id), { order })
+      queryClient.invalidateQueries({ queryKey: orderKeys.lists })
+
+      if (order.paymentMethod === 'BANK_TRANSFER') {
+        navigate(`/thanh-toan/${order.id}`, { replace: true })
+        return
+      }
+      toast.success('Đặt hàng thành công!')
+      navigate('/dat-hang-thanh-cong', { replace: true, state: { orderId: order.id } })
     },
+    // 400 nếu có sản phẩm ngừng bán hoặc không đủ tồn kho, 404 nếu địa chỉ không hợp lệ
+    onError: (err) => toastApiError(err, 'Đặt hàng thất bại'),
   })
 
-  const onSubmit = (data: CheckoutFormValues) => {
-    const orderId = `MBV${Date.now().toString().slice(-9)}`
-    toast.success('Đặt hàng thành công!')
-    navigate('/dat-hang-thanh-cong', { state: { orderId, total, fullName: data.fullName } })
+  const handleSubmit = () => {
+    if (!selectedAddressId) {
+      toast.error('Vui lòng chọn địa chỉ giao hàng')
+      return
+    }
+    orderMutation.mutate({
+      addressId: selectedAddressId,
+      paymentMethod,
+      ...(note.trim() && { note: note.trim() }),
+    })
+  }
+
+  if (cartPending || addressQuery.isPending) {
+    return (
+      <Container sx={{ py: 4 }}>
+        <Skeleton width={220} height={48} sx={{ mb: 3 }} />
+        <Box sx={{ display: 'flex', gap: 4, flexDirection: { xs: 'column', md: 'row' } }}>
+          <Skeleton variant="rounded" height={420} sx={{ flex: 2, width: '100%' }} />
+          <Skeleton variant="rounded" height={260} sx={{ flex: 1, width: '100%' }} />
+        </Box>
+      </Container>
+    )
+  }
+
+  if (cartError || addressQuery.isError) {
+    return (
+      <Container sx={{ py: 4 }}>
+        <QueryErrorAlert
+          message="Không tải được thông tin thanh toán."
+          onRetry={() => {
+            refetch()
+            addressQuery.refetch()
+          }}
+        />
+      </Container>
+    )
+  }
+
+  // Giỏ rỗng thì không có gì để thanh toán — quay về giỏ thay vì hiện form trống
+  if (items.length === 0) {
+    return <Navigate to="/gio-hang" replace />
   }
 
   return (
@@ -74,66 +122,78 @@ export default function CheckoutPage() {
         Thanh toán
       </Typography>
 
-      <Box
-        component="form"
-        onSubmit={handleSubmit(onSubmit)}
-        sx={{ display: 'flex', gap: 4, alignItems: 'flex-start', flexDirection: { xs: 'column', md: 'row' } }}
-      >
+      <Box sx={{ display: 'flex', gap: 4, alignItems: 'flex-start', flexDirection: { xs: 'column', md: 'row' } }}>
         <Box sx={{ flex: 2, width: '100%', display: 'flex', flexDirection: 'column', gap: 4 }}>
           <Box>
-            <Typography sx={{ fontWeight: 800, mb: 2 }}>Thông tin giao hàng</Typography>
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-              <TextField
-                label="Họ và tên"
-                fullWidth
-                {...register('fullName', { validate: (v) => validateFullName(v) ?? true })}
-                error={Boolean(errors.fullName)}
-                helperText={errors.fullName?.message}
-              />
-              <TextField
-                label="Số điện thoại"
-                fullWidth
-                {...register('phone', {
-                  required: 'Vui lòng nhập số điện thoại',
-                  pattern: { value: /^0\d{9}$/, message: 'Số điện thoại không hợp lệ' },
-                })}
-                error={Boolean(errors.phone)}
-                helperText={errors.phone?.message}
-              />
-              <TextField
-                label="Địa chỉ"
-                fullWidth
-                sx={{ gridColumn: { sm: '1 / -1' } }}
-                {...register('address', { required: 'Vui lòng nhập địa chỉ' })}
-                error={Boolean(errors.address)}
-                helperText={errors.address?.message}
-              />
-              <TextField label="Tỉnh / Thành phố" select fullWidth {...register('city')} defaultValue={CITIES[0]}>
-                {CITIES.map((city) => (
-                  <MenuItem key={city} value={city}>
-                    {city}
-                  </MenuItem>
-                ))}
-              </TextField>
-              <TextField label="Ghi chú (tùy chọn)" fullWidth {...register('note')} />
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, gap: 2 }}>
+              <Typography sx={{ fontWeight: 800 }}>Địa chỉ giao hàng</Typography>
+              <Button component={RouterLink} to="/tai-khoan/dia-chi" size="small">
+                Quản lý địa chỉ
+              </Button>
             </Box>
+
+            {/* BE nhận addressId từ sổ địa chỉ và tự snapshot vào đơn — không có
+                đường nào gửi địa chỉ gõ tay */}
+            {addresses.length === 0 ? (
+              <Box sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: 3, p: 3, textAlign: 'center' }}>
+                <Typography sx={{ color: 'text.secondary', mb: 2 }}>
+                  Bạn chưa có địa chỉ nào. Thêm địa chỉ để tiếp tục đặt hàng.
+                </Typography>
+                <Button component={RouterLink} to="/tai-khoan/dia-chi" variant="contained" sx={{ borderRadius: 999 }}>
+                  Thêm địa chỉ
+                </Button>
+              </Box>
+            ) : (
+              <RadioGroup value={selectedAddressId ?? ''} onChange={(e) => setAddressId(e.target.value)}>
+                {addresses.map((address) => (
+                  <Box
+                    key={address.id}
+                    sx={{
+                      border: '1px solid',
+                      borderColor: address.id === selectedAddressId ? BRAND.teal : 'divider',
+                      borderRadius: 2,
+                      px: 1.5,
+                      mb: 1.5,
+                    }}
+                  >
+                    <FormControlLabel
+                      value={address.id}
+                      control={<Radio />}
+                      sx={{ flex: 1, py: 1, alignItems: 'flex-start' }}
+                      label={
+                        <Box sx={{ py: 0.5 }}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                            <Typography sx={{ fontWeight: 700 }}>{address.fullName}</Typography>
+                            <Typography sx={{ color: 'text.secondary' }}>· {address.phone}</Typography>
+                            {address.isDefault && (
+                              <Chip label="Mặc định" size="small" sx={{ bgcolor: BRAND.teal, color: '#fff', fontWeight: 700 }} />
+                            )}
+                          </Box>
+                          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                            {[address.streetDetail, address.ward, address.district, address.province].join(', ')}
+                          </Typography>
+                        </Box>
+                      }
+                    />
+                  </Box>
+                ))}
+              </RadioGroup>
+            )}
           </Box>
 
           <Box>
             <Typography sx={{ fontWeight: 800, mb: 2 }}>Phương thức thanh toán</Typography>
-            <RadioGroup defaultValue="cod" {...register('paymentMethod')}>
-              {[
-                { value: 'cod', label: 'Thanh toán khi nhận hàng (COD)', icon: PaymentsRoundedIcon },
-                { value: 'bank', label: 'Chuyển khoản ngân hàng', icon: AccountBalanceRoundedIcon },
-                { value: 'ewallet', label: 'Ví điện tử (Momo, ZaloPay)', icon: QrCode2RoundedIcon },
-              ].map(({ value, label, icon: Icon }) => (
+            <RadioGroup value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}>
+              {PAYMENT_METHODS.map((value) => {
+                const Icon = PAYMENT_METHOD_ICON[value]
+                return (
                 <Box
                   key={value}
                   sx={{
                     display: 'flex',
                     alignItems: 'center',
                     border: '1px solid',
-                    borderColor: 'divider',
+                    borderColor: value === paymentMethod ? BRAND.teal : 'divider',
                     borderRadius: 2,
                     px: 1.5,
                     mb: 1.5,
@@ -146,19 +206,29 @@ export default function CheckoutPage() {
                     label={
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                         <Icon sx={{ color: BRAND.teal, fontSize: 22 }} />
-                        <Typography>{label}</Typography>
+                        <Typography>{PAYMENT_METHOD_LABEL[value]}</Typography>
                       </Box>
                     }
                   />
                 </Box>
-              ))}
+                )
+              })}
             </RadioGroup>
           </Box>
 
+          <TextField
+            label="Ghi chú (tùy chọn)"
+            fullWidth
+            multiline
+            minRows={2}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+
           <Box>
             <Typography sx={{ fontWeight: 800, mb: 1.5 }}>Đơn hàng của bạn</Typography>
-            {rows.map(({ item, product }) => (
-              <CheckoutReviewRow key={product.id} product={product} quantity={item.quantity} />
+            {items.map((item) => (
+              <CheckoutReviewRow key={item.id} item={item} />
             ))}
           </Box>
         </Box>
@@ -166,10 +236,11 @@ export default function CheckoutPage() {
         <Box sx={{ flex: 1, width: '100%', position: { md: 'sticky' }, top: { md: 88 } }}>
           <OrderSummaryCard
             subtotal={subtotal}
-            shippingFee={shippingFee}
-            total={total}
-            buttonLabel="Đặt hàng"
-            onButtonClick={handleSubmit(onSubmit)}
+            shippingFee={SHIPPING_FEE}
+            total={subtotal + SHIPPING_FEE}
+            buttonLabel={orderMutation.isPending ? 'Đang đặt hàng...' : 'Đặt hàng'}
+            buttonDisabled={orderMutation.isPending || !selectedAddressId}
+            onButtonClick={handleSubmit}
           />
         </Box>
       </Box>

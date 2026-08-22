@@ -12,12 +12,14 @@ import MenuItem from '@mui/material/MenuItem'
 import FormControl from '@mui/material/FormControl'
 import Button from '@mui/material/Button'
 import Drawer from '@mui/material/Drawer'
-import Pagination from '@mui/material/Pagination'
 import FilterListRoundedIcon from '@mui/icons-material/FilterListRounded'
 import ProductGrid from '../../components/Product/ProductGrid'
 import ProductFilterSidebar from '../../components/Product/ProductFilterSidebar'
+import PaginationBar from '../../components/common/PaginationBar'
 import { getProducts, productKeys } from '../../services/Product/ProductService'
 import type { ProductListQuery, ProductSort } from '../../services/Product/ProductTypes'
+import { brandKeys, getBrands } from '../../services/Brand/BrandService'
+import { getTags, tagKeys } from '../../services/Tag/TagService'
 import { useCategories } from '../../hooks/useCategories'
 import { PRICE_RANGES } from '../../config/priceRanges'
 
@@ -44,12 +46,16 @@ export default function ProductListPage() {
   // Bộ lọc nằm trên URL: quay lại / chia sẻ link đều giữ đúng kết quả
   const search = searchParams.get('q')?.trim() ?? ''
   const priceRangeId = searchParams.get('price') ?? ''
+  const brand = searchParams.get('brand') ?? ''
+  const tag = searchParams.get('tag') ?? ''
   const sort = (searchParams.get('sort') as ProductSort | null) ?? 'newest'
   const page = Math.max(1, Number(searchParams.get('page')) || 1)
   // Vào qua /danh-muc/:categorySlug thì danh mục do route quyết định
   const category = categorySlug ?? searchParams.get('category') ?? ''
 
   const { categories, isPending: categoriesPending } = useCategories()
+  const brandsQuery = useQuery({ queryKey: brandKeys.list, queryFn: getBrands })
+  const tagsQuery = useQuery({ queryKey: tagKeys.list, queryFn: getTags })
   const currentCategory = categories.find((c) => c.slug === category)
 
   const priceRange = PRICE_RANGES.find((r) => r.id === priceRangeId)
@@ -59,6 +65,8 @@ export default function ProductListPage() {
     sort,
     ...(search && { search }),
     ...(category && { category }),
+    ...(brand && { brand }),
+    ...(tag && { tag }),
     ...(priceRange && {
       minPrice: priceRange.min,
       ...(priceRange.max !== null && { maxPrice: priceRange.max }),
@@ -75,8 +83,12 @@ export default function ProductListPage() {
   const products = data?.products ?? []
   const pagination = data?.pagination
 
-  // Đổi bộ lọc thì về trang 1, không thì dễ rơi vào trang trống.
-  // Riêng nút phân trang truyền resetPage: false để giữ nguyên số trang vừa chọn.
+  /**
+   * Đổi bộ lọc thì về trang 1, không thì dễ rơi vào trang trống, và đóng luôn
+   * drawer trên mobile. Đóng drawer để ở đây chứ không rải trong từng handler —
+   * trước đó chọn thương hiệu thì drawer đóng còn chọn khoảng giá thì không.
+   * Nút sắp xếp và phân trang nằm ngoài drawer nên với chúng đây là no-op.
+   */
   const patchParams = (patch: Record<string, string>, { resetPage = true } = {}) => {
     const next = new URLSearchParams(searchParams)
     Object.entries(patch).forEach(([key, value]) => {
@@ -85,14 +97,19 @@ export default function ProductListPage() {
     })
     if (resetPage) next.delete('page')
     setSearchParams(next)
+    setMobileFilterOpen(false)
   }
 
   const handleCategoryChange = (slug: string) => {
     setMobileFilterOpen(false)
     // Đang ở /danh-muc/:slug mà đổi danh mục thì phải đổi luôn URL, không thì
-    // route ghi đè lựa chọn mới
+    // route ghi đè lựa chọn mới. Mang theo query hiện tại (trừ page) — không thì
+    // đổi danh mục sẽ âm thầm xoá cả brand/tag/price/sort đang chọn.
     if (categorySlug !== undefined) {
-      navigate(slug ? `/danh-muc/${slug}` : '/san-pham')
+      const kept = new URLSearchParams(searchParams)
+      kept.delete('page')
+      const suffix = kept.toString() ? '?' + kept.toString() : ''
+      navigate((slug ? `/danh-muc/${slug}` : '/san-pham') + suffix)
       return
     }
     patchParams({ category: slug })
@@ -104,15 +121,23 @@ export default function ProductListPage() {
       navigate('/san-pham')
       return
     }
-    patchParams({ category: '', price: '' })
+    patchParams({ category: '', brand: '', tag: '', price: '' })
   }
 
   const filterSidebar = (
     <ProductFilterSidebar
       categories={categories}
+      brands={brandsQuery.data?.brands ?? []}
+      tags={tagsQuery.data?.tags ?? []}
       categoriesLoading={categoriesPending}
+      brandsLoading={brandsQuery.isPending}
+      tagsLoading={tagsQuery.isPending}
       selectedCategory={category}
       onCategoryChange={handleCategoryChange}
+      selectedBrand={brand}
+      onBrandChange={(slug) => patchParams({ brand: slug })}
+      selectedTag={tag}
+      onTagChange={(slug) => patchParams({ tag: slug })}
       selectedPriceRange={priceRangeId}
       onPriceRangeChange={(id) => patchParams({ price: id })}
       onClear={clearFilters}
@@ -184,18 +209,12 @@ export default function ProductListPage() {
             emptyDescription="Thử bỏ bớt bộ lọc hoặc xem toàn bộ sản phẩm."
           />
 
-          {pagination && pagination.totalPages > 1 && (
-            <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
-              <Pagination
-                count={pagination.totalPages}
-                page={pagination.page}
-                color="primary"
-                onChange={(_, value) => {
-                  patchParams({ page: String(value) }, { resetPage: false })
-                  window.scrollTo({ top: 0, behavior: 'smooth' })
-                }}
-              />
-            </Box>
+          {pagination && (
+            <PaginationBar
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              onChange={(value) => patchParams({ page: String(value) }, { resetPage: false })}
+            />
           )}
         </Box>
       </Box>

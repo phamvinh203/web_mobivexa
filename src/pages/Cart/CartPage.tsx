@@ -1,46 +1,79 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'react-toastify'
 import Box from '@mui/material/Box'
 import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
+import Button from '@mui/material/Button'
+import Skeleton from '@mui/material/Skeleton'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
 import CartItemRow from '../../components/Cart/CartItemRow'
 import OrderSummaryCard from '../../components/Cart/OrderSummaryCard'
 import EmptyState from '../../components/common/EmptyState'
-import { PRODUCTS } from '../../mocks/products'
-import { INITIAL_CART } from '../../mocks/cart'
-import type { CartItem } from '../../mocks/cart'
-
-const FREE_SHIPPING_THRESHOLD = 500000
-const SHIPPING_FEE = 30000
+import QueryErrorAlert from '../../components/common/QueryErrorAlert'
+import { cartKeys, clearCart, removeCartItem, updateCartItem } from '../../services/Cart/CartService'
+import { useCart } from '../../hooks/useCart'
+import { SHIPPING_FEE } from '../../config/orderStatus'
+import { toastApiError } from '../../utils/apiError'
 
 export default function CartPage() {
   const navigate = useNavigate()
-  const [cartItems, setCartItems] = useState<CartItem[]>(INITIAL_CART)
+  const queryClient = useQueryClient()
+  const { items, itemCount, subtotal, isPending, isError, refetch } = useCart()
 
-  const rows = cartItems
-    .map((item) => ({ item, product: PRODUCTS.find((p) => p.id === item.productId) }))
-    .filter((row): row is { item: CartItem; product: NonNullable<typeof row.product> } => Boolean(row.product))
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: cartKeys.all })
 
-  const subtotal = rows.reduce((sum, row) => sum + row.product.price * row.item.quantity, 0)
-  const shippingFee = subtotal === 0 || subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE
-  const total = subtotal + shippingFee
+  const updateMutation = useMutation({
+    mutationFn: updateCartItem,
+    onSuccess: invalidate,
+    // 400 khi vượt tồn kho — nút + đã chặn sẵn, đây là lưới an toàn khi tồn kho
+    // vừa đổi ở phía khác
+    onError: (err) => toastApiError(err, 'Không cập nhật được số lượng'),
+  })
 
-  const updateQuantity = (productId: string, quantity: number) => {
-    setCartItems((prev) => prev.map((item) => (item.productId === productId ? { ...item, quantity } : item)))
+  const removeMutation = useMutation({
+    mutationFn: removeCartItem,
+    onSuccess: (result) => {
+      toast.info(result.message)
+      invalidate()
+    },
+    onError: (err) => toastApiError(err, 'Không xoá được sản phẩm'),
+  })
+
+  const clearMutation = useMutation({
+    mutationFn: clearCart,
+    onSuccess: (result) => {
+      toast.info(result.message)
+      invalidate()
+    },
+    onError: (err) => toastApiError(err, 'Không xoá được giỏ hàng'),
+  })
+
+  if (isPending) {
+    return (
+      <Container sx={{ py: 4 }}>
+        <Skeleton width={280} height={48} sx={{ mb: 3 }} />
+        <Box sx={{ display: 'flex', gap: 4, alignItems: 'flex-start', flexDirection: { xs: 'column', md: 'row' } }}>
+          <Box sx={{ flex: 2, width: '100%' }}>
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} variant="rounded" height={110} sx={{ mb: 2 }} />
+            ))}
+          </Box>
+          <Skeleton variant="rounded" height={260} sx={{ flex: 1, width: '100%' }} />
+        </Box>
+      </Container>
+    )
   }
 
-  const removeItem = (productId: string) => {
-    setCartItems((prev) => prev.filter((item) => item.productId !== productId))
-    toast.info('Đã xóa sản phẩm khỏi giỏ hàng')
+  if (isError) {
+    return (
+      <Container sx={{ py: 4 }}>
+        <QueryErrorAlert message="Không tải được giỏ hàng." onRetry={() => refetch()} />
+      </Container>
+    )
   }
 
-  const handleCheckout = () => {
-    navigate('/thanh-toan')
-  }
-
-  if (rows.length === 0) {
+  if (itemCount === 0) {
     return (
       <Container>
         <EmptyState
@@ -54,21 +87,28 @@ export default function CartPage() {
     )
   }
 
+  const busy = updateMutation.isPending || removeMutation.isPending || clearMutation.isPending
+
   return (
     <Container sx={{ py: 4 }}>
-      <Typography variant="h4" sx={{ fontWeight: 800, mb: 3 }}>
-        Giỏ hàng ({rows.length} sản phẩm)
-      </Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3, gap: 2, flexWrap: 'wrap' }}>
+        <Typography variant="h4" sx={{ fontWeight: 800 }}>
+          Giỏ hàng ({itemCount} sản phẩm)
+        </Typography>
+        <Button color="error" disabled={busy} onClick={() => clearMutation.mutate()}>
+          Xoá toàn bộ
+        </Button>
+      </Box>
 
       <Box sx={{ display: 'flex', gap: 4, alignItems: 'flex-start', flexDirection: { xs: 'column', md: 'row' } }}>
         <Box sx={{ flex: 2, width: '100%' }}>
-          {rows.map(({ item, product }) => (
+          {items.map((item) => (
             <CartItemRow
-              key={product.id}
-              product={product}
-              quantity={item.quantity}
-              onQuantityChange={(q) => updateQuantity(product.id, q)}
-              onRemove={() => removeItem(product.id)}
+              key={item.id}
+              item={item}
+              disabled={busy}
+              onQuantityChange={(quantity) => updateMutation.mutate({ itemId: item.id, quantity })}
+              onRemove={() => removeMutation.mutate(item.id)}
             />
           ))}
         </Box>
@@ -76,10 +116,11 @@ export default function CartPage() {
         <Box sx={{ flex: 1, width: '100%', position: { md: 'sticky' }, top: { md: 88 } }}>
           <OrderSummaryCard
             subtotal={subtotal}
-            shippingFee={shippingFee}
-            total={total}
+            shippingFee={SHIPPING_FEE}
+            total={subtotal + SHIPPING_FEE}
             buttonLabel="Tiến hành thanh toán"
-            onButtonClick={handleCheckout}
+            buttonDisabled={busy}
+            onButtonClick={() => navigate('/thanh-toan')}
           />
         </Box>
       </Box>

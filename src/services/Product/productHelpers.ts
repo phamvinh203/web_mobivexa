@@ -72,6 +72,33 @@ export function getCoverImageUrl(product: AnyProduct): string | null {
   return cover?.url ?? null
 }
 
+/**
+ * Nhãn phân loại ghép từ các thuộc tính có giá trị ("Đen · 256GB · 8GB").
+ * Nhận cả ProductVariant, CartItem.variant lẫn OrderItem — ba shape khác nhau
+ * nhưng cùng ba field này, và trước đó chỗ nào cũng tự viết lại dấu phân cách.
+ */
+export function formatVariantSpecs(source: {
+  color?: string | null
+  storage?: string | null
+  ram?: string | null
+}): string {
+  return [source.color, source.storage, source.ram].filter(Boolean).join(' · ')
+}
+
+/**
+ * Ảnh của một phiên bản: ảnh riêng nếu có, không thì ảnh bìa sản phẩm.
+ *
+ * Phải dùng `||` chứ không phải `??`: BE lưu CHUỖI RỖNG (không phải null) khi
+ * phiên bản không có ảnh riêng. Gom vào đây vì cái bẫy này trước đó được chép
+ * ở 2 chỗ kèm comment giống hệt, còn chỗ thứ 3 thì đã quên mất nó.
+ */
+export function getVariantImageUrl(
+  variant?: { imageUrl?: string | null; product: { images: { url: string }[] } } | null,
+): string | null {
+  if (!variant) return null
+  return variant.imageUrl || variant.product.images[0]?.url || null
+}
+
 /** Tổng tồn kho của các phiên bản đang bán — dùng để hiện "Hết hàng". */
 export function getTotalStock(product: AnyProduct): number {
   return getActiveVariants(product).reduce((sum, v) => sum + v.stock, 0)

@@ -27,12 +27,11 @@ import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded'
 import { toast } from 'react-toastify'
 import { useAuth } from '../../context/AuthContext'
 import { useCategories } from '../../hooks/useCategories'
+import { useCart } from '../../hooks/useCart'
 import { ACCOUNT_NAV_ITEMS } from '../../config/accountNav'
 import { HEADER_HEIGHT } from '../../config/layout'
 import { BRAND } from '../../config/brand'
 import Logo from './Logo'
-
-const CART_ITEM_COUNT = 3
 
 const NAV_LINKS = [
   { to: '/tin-tuc', label: 'Tin tức' },
@@ -49,6 +48,8 @@ export default function Header() {
   // Chỉ dùng trong Drawer mobile, mà Drawer không mount con khi đóng — nên đừng
   // gọi API trên mọi route chỉ để không ai đọc tới.
   const { categories } = useCategories({ enabled: mobileOpen })
+  // useCart tự bỏ qua khi chưa đăng nhập — khách vãng lai không có giỏ ở server
+  const { itemCount } = useCart()
   const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null)
 
   const handleLogout = () => {
@@ -176,7 +177,7 @@ export default function Header() {
               </IconButton>
             )}
             <IconButton component={RouterLink} to="/gio-hang" aria-label="Giỏ hàng">
-              <Badge badgeContent={CART_ITEM_COUNT} color="primary">
+              <Badge badgeContent={itemCount} color="primary">
                 <ShoppingCartOutlinedIcon />
               </Badge>
             </IconButton>

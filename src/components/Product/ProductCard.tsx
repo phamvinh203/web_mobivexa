@@ -1,5 +1,4 @@
 import { Link as RouterLink } from 'react-router-dom'
-import { toast } from 'react-toastify'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import IconButton from '@mui/material/IconButton'
@@ -11,8 +10,10 @@ import {
   cloudinaryThumb,
   getCoverImageUrl,
   getDisplayPrice,
+  getDisplayVariant,
   getTotalStock,
 } from '../../services/Product/productHelpers'
+import { useAddToCart } from '../../hooks/useCart'
 import { formatVND } from '../../utils/format'
 import { BRAND } from '../../config/brand'
 
@@ -27,12 +28,16 @@ export default function ProductCard({ product }: ProductCardProps) {
   const price = getDisplayPrice(product)
   const coverUrl = getCoverImageUrl(product)
   const outOfStock = getTotalStock(product) === 0
+  const { addToCart, isPending } = useAddToCart()
 
+  // Card chỉ hiện một giá — thêm đúng phiên bản đang được hiển thị (rẻ nhất).
+  // Muốn chọn phiên bản khác thì vào trang chi tiết.
   const handleAddToCart = (event: React.MouseEvent) => {
     event.preventDefault()
     event.stopPropagation()
-    // TODO: nối vào cart.route.ts của BE khi có CartService
-    toast.success(`Đã thêm "${product.name}" vào giỏ hàng`)
+
+    const variant = getDisplayVariant(product)
+    if (variant) void addToCart(variant.id)
   }
 
   return (
@@ -98,7 +103,7 @@ export default function ProductCard({ product }: ProductCardProps) {
         <IconButton
           size="small"
           onClick={handleAddToCart}
-          disabled={outOfStock}
+          disabled={outOfStock || isPending}
           sx={{ position: 'absolute', bottom: 8, right: 8, zIndex: 2, bgcolor: '#fff', boxShadow: 2, '&:hover': { bgcolor: '#fff' } }}
           aria-label="Thêm vào giỏ hàng"
         >

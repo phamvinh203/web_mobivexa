@@ -7,9 +7,11 @@ import ProductDetailPage from '../pages/Product/ProductDetailPage'
 import CartPage from '../pages/Cart/CartPage'
 import CheckoutPage from '../pages/Checkout/CheckoutPage'
 import OrderSuccessPage from '../pages/Checkout/OrderSuccessPage'
+import PaymentPage from '../pages/Checkout/PaymentPage'
 import ProfilePage from '../pages/Account/ProfilePage'
 import AddressPage from '../pages/Account/AddressPage'
 import ChangePasswordPage from '../pages/Account/ChangePasswordPage'
+import MyReviewsPage from '../pages/Account/MyReviewsPage'
 import OrderHistoryPage from '../pages/Account/OrderHistoryPage'
 import OrderDetailPage from '../pages/Account/OrderDetailPage'
 import AboutPage from '../pages/About/AboutPage'
@@ -31,8 +33,6 @@ export default function AppRouter() {
         <Route path="/san-pham" element={<ProductListPage />} />
         <Route path="/san-pham/:slug" element={<ProductDetailPage />} />
         <Route path="/danh-muc/:categorySlug" element={<ProductListPage />} />
-        {/* Giỏ hàng để công khai: khách vãng lai vẫn xem được, chặn ở bước thanh toán */}
-        <Route path="/gio-hang" element={<CartPage />} />
         <Route path="/gioi-thieu" element={<AboutPage />} />
         <Route path="/lien-he" element={<ContactPage />} />
         <Route path="/tin-tuc" element={<BlogListPage />} />
@@ -40,11 +40,16 @@ export default function AppRouter() {
 
         {/* Cần đăng nhập — mọi API phía sau đều đi qua middleware authenticate của BE */}
         <Route element={<ProtectedRoute />}>
+          {/* Giỏ hàng giờ nằm ở server và gắn với tài khoản, không xem được khi chưa đăng nhập */}
+          <Route path="/gio-hang" element={<CartPage />} />
           <Route path="/thanh-toan" element={<CheckoutPage />} />
+          {/* Màn QR chuyển khoản sau khi đặt đơn BANK_TRANSFER */}
+          <Route path="/thanh-toan/:orderId" element={<PaymentPage />} />
           <Route path="/dat-hang-thanh-cong" element={<OrderSuccessPage />} />
           <Route path="/tai-khoan" element={<ProfilePage />} />
           <Route path="/tai-khoan/dia-chi" element={<AddressPage />} />
           <Route path="/tai-khoan/doi-mat-khau" element={<ChangePasswordPage />} />
+          <Route path="/tai-khoan/danh-gia" element={<MyReviewsPage />} />
           <Route path="/tai-khoan/don-hang" element={<OrderHistoryPage />} />
           <Route path="/tai-khoan/don-hang/:orderId" element={<OrderDetailPage />} />
         </Route>

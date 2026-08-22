@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useParams, useNavigate, Link as RouterLink } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { toast } from 'react-toastify'
 import Box from '@mui/material/Box'
 import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
@@ -22,6 +21,7 @@ import LocalShippingRoundedIcon from '@mui/icons-material/LocalShippingRounded'
 import VerifiedRoundedIcon from '@mui/icons-material/VerifiedRounded'
 import AutorenewRoundedIcon from '@mui/icons-material/AutorenewRounded'
 import ProductSection from '../../components/Home/ProductSection'
+import ProductReviews from '../../components/Review/ProductReviews'
 import { getProductBySlug, getProducts, productKeys } from '../../services/Product/ProductService'
 import type { ProductDetail, ProductVariant } from '../../services/Product/ProductTypes'
 import {
@@ -30,6 +30,8 @@ import {
   getDisplayVariant,
   getVariantPrice,
 } from '../../services/Product/productHelpers'
+import { getProductReviewSummary, reviewKeys } from '../../services/Review/ReviewService'
+import { useAddToCart } from '../../hooks/useCart'
 import { formatVND } from '../../utils/format'
 import { BRAND } from '../../config/brand'
 
@@ -92,6 +94,7 @@ export default function ProductDetailPage() {
 
 function ProductDetailContent({ product }: { product: ProductDetail }) {
   const navigate = useNavigate()
+  const { addToCart, isPending: addingToCart } = useAddToCart()
   const [tab, setTab] = useState(0)
   const [quantity, setQuantity] = useState(1)
   const [variantId, setVariantId] = useState<string | null>(() => getDisplayVariant(product)?.id ?? null)
@@ -100,6 +103,13 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
   // Một object dùng cho cả queryKey lẫn queryFn — viết hai lần thì key mô tả
   // sai thứ vừa fetch nếu sau này chỉ sửa một chỗ.
   const relatedQueryParams = { category: product.category.slug, limit: 5 }
+  // Cùng queryKey với ProductReviews nên TanStack dùng chung một request,
+  // chỉ để lấy số hiện trên nhãn tab.
+  const reviewSummary = useQuery({
+    queryKey: reviewKeys.productSummary(product.slug),
+    queryFn: () => getProductReviewSummary(product.slug),
+  })
+
   const relatedQuery = useQuery({
     queryKey: productKeys.list(relatedQueryParams),
     queryFn: () => getProducts(relatedQueryParams),
@@ -117,13 +127,17 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
   const related = (relatedQuery.data?.products ?? []).filter((p) => p.id !== product.id).slice(0, 4)
 
   const handleAddToCart = () => {
-    // TODO: nối vào cart.route.ts của BE khi có CartService
-    toast.success(`Đã thêm ${quantity} "${product.name}" vào giỏ hàng`)
+    if (selectedVariant) void addToCart(selectedVariant.id, quantity)
   }
 
-  const handleBuyNow = () => {
-    toast.success('Đang chuyển đến trang thanh toán...')
-    navigate('/thanh-toan')
+  /**
+   * Phải thêm vào giỏ TRƯỚC rồi mới sang thanh toán: CheckoutPage đặt cả giỏ,
+   * nên nếu chỉ điều hướng thì giỏ rỗng sẽ bị đá ngược về /gio-hang.
+   */
+  const handleBuyNow = async () => {
+    if (!selectedVariant) return
+    const added = await addToCart(selectedVariant.id, quantity)
+    if (added) navigate('/thanh-toan')
   }
 
   return (
@@ -284,7 +298,7 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
               size="large"
               startIcon={<ShoppingCartOutlinedIcon />}
               onClick={handleAddToCart}
-              disabled={stock === 0}
+              disabled={stock === 0 || addingToCart}
               sx={{ borderRadius: 999, px: 3, flex: { xs: '1 1 100%', sm: '0 1 auto' } }}
             >
               Thêm vào giỏ
@@ -321,6 +335,7 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
         <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>
           <Tab label="Thông số kỹ thuật" />
           <Tab label="Mô tả sản phẩm" />
+          <Tab label={`Đánh giá${reviewSummary.data ? ` (${reviewSummary.data.totalCount})` : ''}`} />
         </Tabs>
 
         {tab === 0 && (
@@ -345,6 +360,8 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
             </Typography>
           </Box>
         )}
+
+        {tab === 2 && <ProductReviews slug={product.slug} />}
       </Box>
 
       {/* ProductSection tự ẩn khi rỗng, không cần bọc thêm điều kiện ở đây */}

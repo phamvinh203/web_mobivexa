@@ -13,6 +13,8 @@ export interface CartItemVariant {
   color: string | null
   storage: string | null
   ram: string | null
+  /** CẨN THẬN: BE lưu CHUỖI RỖNG (không phải null) khi phiên bản không có ảnh
+   *  riêng — dùng `||` khi fallback sang ảnh bìa sản phẩm, `??` sẽ hụt. */
   imageUrl: string | null
   originalPrice: Money
   salePrice: Money

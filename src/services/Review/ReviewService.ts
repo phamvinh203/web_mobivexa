@@ -34,8 +34,11 @@ import type {
 
 export const reviewKeys = {
   all: ['reviews'] as const,
+  /** Tiền tố mọi trang danh sách của một sản phẩm — tách khỏi summary để
+   *  invalidate được riêng phần danh sách. */
+  productLists: (slug: string) => ['reviews', 'product', slug, 'list'] as const,
   product: (slug: string, query: ReviewListQuery = {}) =>
-    ['reviews', 'product', slug, query] as const,
+    ['reviews', 'product', slug, 'list', query] as const,
   productSummary: (slug: string) => ['reviews', 'product', slug, 'summary'] as const,
   mine: (query: { page?: number; limit?: number } = {}) => ['reviews', 'mine', query] as const,
   pending: ['reviews', 'pending'] as const,

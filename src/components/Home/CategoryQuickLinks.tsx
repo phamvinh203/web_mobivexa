@@ -5,6 +5,7 @@ import Typography from '@mui/material/Typography'
 import Skeleton from '@mui/material/Skeleton'
 import CategoryRoundedIcon from '@mui/icons-material/CategoryRounded'
 import { useCategories } from '../../hooks/useCategories'
+import { cloudinaryThumb } from '../../services/Product/productHelpers'
 import { BRAND } from '../../config/brand'
 
 const CIRCLE_SIZE = 64
@@ -58,7 +59,7 @@ export default function CategoryQuickLinks() {
                   {category.imageUrl ? (
                     <Box
                       component="img"
-                      src={category.imageUrl}
+                      src={cloudinaryThumb(category.imageUrl, CIRCLE_SIZE * 2)}
                       alt={category.name}
                       loading="lazy"
                       sx={{ width: '100%', height: '100%', objectFit: 'cover' }}

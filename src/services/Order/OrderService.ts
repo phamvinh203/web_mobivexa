@@ -21,6 +21,8 @@ import type {
 
 export const orderKeys = {
   all: ['orders'] as const,
+  /** Tiền tố của mọi trang danh sách — invalidate nó không đụng tới detail. */
+  lists: ['orders', 'list'] as const,
   list: (query: OrderListQuery = {}) => ['orders', 'list', query] as const,
   detail: (id: string) => ['orders', 'detail', id] as const,
 }
