@@ -9,13 +9,18 @@ import AccountLayout from '../../components/Account/AccountLayout'
 import EmptyState from '../../components/common/EmptyState'
 import QueryErrorAlert from '../../components/common/QueryErrorAlert'
 import PaginationBar from '../../components/common/PaginationBar'
+import ProductThumb from '../../components/common/ProductThumb'
 import { usePageParam } from '../../hooks/usePageParam'
 import { getMyOrders, orderKeys } from '../../services/Order/OrderService'
 import { ORDER_STATUS_CONFIG, PAYMENT_STATUS_CONFIG } from '../../config/orderStatus'
+import { getVariantImageUrl } from '../../services/Product/productHelpers'
 import { formatDate, formatVND } from '../../utils/format'
 import { BRAND } from '../../config/brand'
 
 const PAGE_SIZE = 10
+/** Bốn ảnh là vừa một hàng ở cột tài khoản; dư ra thì gộp thành ô "+N". */
+const MAX_THUMBS = 4
+const THUMB_SIZE = 56
 
 export default function OrderHistoryPage() {
   const navigate = useNavigate()
@@ -86,7 +91,49 @@ export default function OrderHistoryPage() {
                 {formatDate(order.createdAt)} · {itemCount} sản phẩm
               </Typography>
 
-              <Typography sx={{ fontWeight: 800, color: 'error.main', mt: 1 }}>{formatVND(order.total)}</Typography>
+              {/* Ảnh + tên máy để nhận ra đơn nào là đơn nào mà không phải bấm vào */}
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 1.5 }}>
+                {order.items.slice(0, MAX_THUMBS).map((item) => (
+                  <ProductThumb
+                    key={item.id}
+                    url={getVariantImageUrl(item.variant)}
+                    alt={item.productName}
+                    size={THUMB_SIZE}
+                  />
+                ))}
+
+                {order.items.length > MAX_THUMBS && (
+                  <Box
+                    sx={{
+                      width: THUMB_SIZE,
+                      height: THUMB_SIZE,
+                      flexShrink: 0,
+                      borderRadius: 2,
+                      bgcolor: BRAND.paper,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontWeight: 700,
+                      color: 'text.secondary',
+                    }}
+                  >
+                    +{order.items.length - MAX_THUMBS}
+                  </Box>
+                )}
+
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
+                    {order.items[0]?.productName}
+                  </Typography>
+                  {order.items.length > 1 && (
+                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                      và {order.items.length - 1} sản phẩm khác
+                    </Typography>
+                  )}
+                </Box>
+              </Box>
+
+              <Typography sx={{ fontWeight: 800, color: 'error.main', mt: 1.5 }}>{formatVND(order.total)}</Typography>
             </Box>
           )
         })}
