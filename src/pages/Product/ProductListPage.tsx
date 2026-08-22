@@ -18,9 +18,9 @@ import ProductFilterSidebar from '../../components/Product/ProductFilterSidebar'
 import PaginationBar from '../../components/common/PaginationBar'
 import { getProducts, productKeys } from '../../services/Product/ProductService'
 import type { ProductListQuery, ProductSort } from '../../services/Product/ProductTypes'
-import { brandKeys, getBrands } from '../../services/Brand/BrandService'
 import { getTags, tagKeys } from '../../services/Tag/TagService'
 import { useCategories } from '../../hooks/useCategories'
+import { useBrands } from '../../hooks/useBrands'
 import { PRICE_RANGES } from '../../config/priceRanges'
 
 /**
@@ -54,7 +54,7 @@ export default function ProductListPage() {
   const category = categorySlug ?? searchParams.get('category') ?? ''
 
   const { categories, isPending: categoriesPending } = useCategories()
-  const brandsQuery = useQuery({ queryKey: brandKeys.list, queryFn: getBrands })
+  const { brands, isPending: brandsPending } = useBrands()
   const tagsQuery = useQuery({ queryKey: tagKeys.list, queryFn: getTags })
   const currentCategory = categories.find((c) => c.slug === category)
 
@@ -127,10 +127,10 @@ export default function ProductListPage() {
   const filterSidebar = (
     <ProductFilterSidebar
       categories={categories}
-      brands={brandsQuery.data?.brands ?? []}
+      brands={brands}
       tags={tagsQuery.data?.tags ?? []}
       categoriesLoading={categoriesPending}
-      brandsLoading={brandsQuery.isPending}
+      brandsLoading={brandsPending}
       tagsLoading={tagsQuery.isPending}
       selectedCategory={category}
       onCategoryChange={handleCategoryChange}

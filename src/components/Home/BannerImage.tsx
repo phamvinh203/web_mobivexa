@@ -8,21 +8,12 @@ interface BannerImageProps {
   banner: Banner
   /** Tỉ lệ khung để ảnh chưa tải xong không làm nhảy layout. */
   aspectRatio: string
-  /** Bề rộng thực tế của ô, px — dùng xin Cloudinary bản vừa đủ. */
+  /** Bề rộng ô ở màn hình lớn nhất, px — gốc để sinh bộ srcSet. */
   width: number
-  minHeight?: number
-  /** Chỉ ảnh trên màn hình đầu mới nên eager. */
-  loading?: 'eager' | 'lazy'
 }
 
 /** Ảnh banner. Ảnh do admin tải lên nên chỉ có alt làm mô tả. */
-export default function BannerImage({
-  banner,
-  aspectRatio,
-  width,
-  minHeight,
-  loading = 'lazy',
-}: BannerImageProps) {
+export default function BannerImage({ banner, aspectRatio, width }: BannerImageProps) {
   const link = classifyBannerHref(banner.href)
 
   const frameSx = {
@@ -30,17 +21,22 @@ export default function BannerImage({
     borderRadius: 4,
     overflow: 'hidden',
     aspectRatio,
-    minHeight,
     bgcolor: 'divider',
   } as const
 
-  // Ảnh gốc admin tải lên thường vài nghìn pixel — xin bản 2x bề rộng ô là đủ
+  // Ảnh gốc admin tải lên thường vài nghìn pixel. Trước đây xin cứng 2× bề rộng
+  // ô lớn nhất, nghĩa là điện thoại 390px cũng tải bản 2400px — nay để trình
+  // duyệt tự chọn theo srcSet.
   const image = (
     <Box
       component="img"
-      src={cloudinaryThumb(banner.imageUrl, width * 2)}
+      src={cloudinaryThumb(banner.imageUrl, width)}
+      srcSet={[width / 2, width, width * 2]
+        .map((w) => `${cloudinaryThumb(banner.imageUrl, Math.round(w))} ${Math.round(w)}w`)
+        .join(', ')}
+      sizes={`(max-width: 600px) 100vw, ${width}px`}
       alt={banner.alt}
-      loading={loading}
+      loading="lazy"
       sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
     />
   )
