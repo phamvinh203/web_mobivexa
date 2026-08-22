@@ -4,6 +4,8 @@ import ProtectedRoute from './ProtectedRoute'
 import HomePage from '../pages/Home/HomePage'
 import ProductListPage from '../pages/Product/ProductListPage'
 import ProductDetailPage from '../pages/Product/ProductDetailPage'
+import ComparePage from '../pages/Compare/ComparePage'
+import { COMPARE_PATH } from '../context/CompareContext'
 import CartPage from '../pages/Cart/CartPage'
 import CheckoutPage from '../pages/Checkout/CheckoutPage'
 import OrderSuccessPage from '../pages/Checkout/OrderSuccessPage'
@@ -13,6 +15,7 @@ import AddressPage from '../pages/Account/AddressPage'
 import ChangePasswordPage from '../pages/Account/ChangePasswordPage'
 import MyReviewsPage from '../pages/Account/MyReviewsPage'
 import FavoritePage from '../pages/Account/FavoritePage'
+import VoucherPage from '../pages/Account/VoucherPage'
 import OrderHistoryPage from '../pages/Account/OrderHistoryPage'
 import OrderDetailPage from '../pages/Account/OrderDetailPage'
 import AboutPage from '../pages/About/AboutPage'
@@ -34,6 +37,7 @@ export default function AppRouter() {
         <Route path="/san-pham" element={<ProductListPage />} />
         <Route path="/san-pham/:slug" element={<ProductDetailPage />} />
         <Route path="/danh-muc/:categorySlug" element={<ProductListPage />} />
+        <Route path={COMPARE_PATH} element={<ComparePage />} />
         <Route path="/gioi-thieu" element={<AboutPage />} />
         <Route path="/lien-he" element={<ContactPage />} />
         <Route path="/tin-tuc" element={<BlogListPage />} />
@@ -52,6 +56,7 @@ export default function AppRouter() {
           <Route path="/tai-khoan/doi-mat-khau" element={<ChangePasswordPage />} />
           <Route path="/tai-khoan/danh-gia" element={<MyReviewsPage />} />
           <Route path="/tai-khoan/yeu-thich" element={<FavoritePage />} />
+          <Route path="/tai-khoan/vi-voucher" element={<VoucherPage />} />
           <Route path="/tai-khoan/don-hang" element={<OrderHistoryPage />} />
           <Route path="/tai-khoan/don-hang/:orderId" element={<OrderDetailPage />} />
         </Route>

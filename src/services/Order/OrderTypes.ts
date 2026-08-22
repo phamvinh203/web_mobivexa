@@ -44,8 +44,10 @@ export interface Order {
   subtotal: Money
   /** BE hiện luôn đặt 0 — chưa có logic tính phí vận chuyển. */
   shippingFee: Money
-  /** BE hiện luôn đặt 0 — chưa có mã giảm giá. */
+  /** 0 nếu đơn không dùng mã. BE kẹp discount <= subtotal nên total không âm. */
   discount: Money
+  /** Mã giảm giá đã áp, snapshot lúc đặt — null nếu không dùng mã. */
+  couponCode: string | null
   total: Money
   status: OrderStatus
   paymentMethod: PaymentMethod
@@ -79,6 +81,12 @@ export interface CreateOrderPayload {
   /** Mặc định 'COD'. */
   paymentMethod?: PaymentMethod
   note?: string
+  /**
+   * Không phân biệt hoa thường. BE kiểm lại mã lần nữa lúc đặt và ném 400 kèm lý
+   * do nếu mã hết hạn/hết lượt trong lúc khách còn đang ở trang thanh toán — số
+   * giảm mà /coupons/preview trả về là ước tính, không phải lời hứa.
+   */
+  couponCode?: string
   items?: CreateOrderItemInput[]
 }
 

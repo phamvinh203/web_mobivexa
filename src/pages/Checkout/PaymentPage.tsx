@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams, Link as RouterLink } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'react-toastify'
+import { copyToClipboard } from '../../utils/clipboard'
 import Box from '@mui/material/Box'
 import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
@@ -22,10 +23,7 @@ const POLL_INTERVAL_MS = 3000
 const POLL_TIMEOUT_MS = 15 * 60 * 1000
 
 function CopyRow({ label, value }: { label: string; value: string }) {
-  const copy = () => {
-    void navigator.clipboard?.writeText(value)
-    toast.info(`Đã sao chép ${label.toLowerCase()}`)
-  }
+  const copy = () => void copyToClipboard(value, label.toLowerCase())
 
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, py: 1 }}>

@@ -117,7 +117,6 @@ export default function CartPage() {
           <OrderSummaryCard
             subtotal={subtotal}
             shippingFee={SHIPPING_FEE}
-            total={subtotal + SHIPPING_FEE}
             buttonLabel="Tiến hành thanh toán"
             buttonDisabled={busy}
             onButtonClick={() => navigate('/thanh-toan')}

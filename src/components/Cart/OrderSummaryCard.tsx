@@ -3,13 +3,15 @@ import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import Button from '@mui/material/Button'
 import Divider from '@mui/material/Divider'
+import SummaryRow from '../common/SummaryRow'
 import { formatVND } from '../../utils/format'
 import { BRAND } from '../../config/brand'
 
 interface OrderSummaryCardProps {
   subtotal: number
   shippingFee: number
-  total: number
+  /** Bỏ trống khi chưa áp mã. Thẻ tự trừ vào tổng — hai trang gọi không tự cộng trừ tiền. */
+  discount?: number
   buttonLabel: string
   onButtonClick: () => void
   buttonDisabled?: boolean
@@ -19,12 +21,16 @@ interface OrderSummaryCardProps {
 export default function OrderSummaryCard({
   subtotal,
   shippingFee,
-  total,
+  discount = 0,
   buttonLabel,
   onButtonClick,
   buttonDisabled,
   children,
 }: OrderSummaryCardProps) {
+  // Cùng công thức với createOrder bên BE. Để hai trang tự tính là có ngày dòng
+  // "Giảm giá" và dòng "Tổng cộng" nói hai chuyện khác nhau.
+  const total = subtotal + shippingFee - discount
+
   return (
     <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 3, p: 3, bgcolor: BRAND.paper }}>
       <Typography sx={{ fontWeight: 800, mb: 2 }}>Tóm tắt đơn hàng</Typography>
@@ -39,6 +45,8 @@ export default function OrderSummaryCard({
       </Box>
 
       {children}
+
+      {discount > 0 && <SummaryRow label="Giảm giá" value={`-${formatVND(discount)}`} />}
 
       <Divider sx={{ my: 2 }} />
 

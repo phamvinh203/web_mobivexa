@@ -204,7 +204,13 @@ export default function OrderDetailPage() {
             value={Number(order.shippingFee) === 0 ? 'Miễn phí' : formatVND(order.shippingFee)}
           />
 
-          {Number(order.discount) > 0 && <SummaryRow label="Giảm giá" value={`-${formatVND(order.discount)}`} />}
+          {/* couponCode là snapshot lúc đặt — mã có bị xoá sau đó thì đơn cũ vẫn đọc được */}
+          {Number(order.discount) > 0 && (
+            <SummaryRow
+              label={order.couponCode ? `Giảm giá (${order.couponCode})` : 'Giảm giá'}
+              value={`-${formatVND(order.discount)}`}
+            />
+          )}
 
           <Divider sx={{ my: 2 }} />
 

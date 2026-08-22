@@ -7,6 +7,7 @@ import { queryClient } from './config/queryClient'
 import { theme } from './config/theme'
 import AppRouter from './routes/AppRouter'
 import { AuthProvider } from './context/AuthProvider'
+import { CompareProvider } from './context/CompareProvider'
 
 function App() {
   return (
@@ -14,7 +15,9 @@ function App() {
       <CssBaseline />
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <AppRouter />
+          <CompareProvider>
+            <AppRouter />
+          </CompareProvider>
         </AuthProvider>
       </QueryClientProvider>
       <ToastContainer position="bottom-right" autoClose={2000} newestOnTop />

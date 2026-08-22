@@ -6,6 +6,7 @@ import Chip from '@mui/material/Chip'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
 import ImageNotSupportedOutlinedIcon from '@mui/icons-material/ImageNotSupportedOutlined'
 import FavoriteButton from './FavoriteButton'
+import CompareButton from './CompareButton'
 import type { ProductCardItem } from '../../services/Product/ProductTypes'
 import {
   cloudinaryThumb,
@@ -112,6 +113,8 @@ export default function ProductCard({ product }: ProductCardProps) {
 
         {/* Góc trên phải: chừa góc trên trái cho chip giảm giá / nổi bật */}
         <FavoriteButton productId={product.id} sx={{ ...FLOAT_BUTTON_SX, top: 8, right: 8 }} />
+
+        <CompareButton product={product} sx={{ ...FLOAT_BUTTON_SX, bottom: 8, left: 8 }} />
 
         <IconButton
           size="small"
