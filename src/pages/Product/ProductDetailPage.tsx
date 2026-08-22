@@ -23,7 +23,8 @@ import AutorenewRoundedIcon from '@mui/icons-material/AutorenewRounded'
 import ProductSection from '../../components/Home/ProductSection'
 import ProductReviews from '../../components/Review/ProductReviews'
 import FavoriteButton from '../../components/Product/FavoriteButton'
-import { getProductBySlug, getProducts, productKeys } from '../../services/Product/ProductService'
+import CompareButton from '../../components/Product/CompareButton'
+import { getProducts, productDetailQuery, productKeys } from '../../services/Product/ProductService'
 import type { ProductDetail, ProductVariant } from '../../services/Product/ProductTypes'
 import {
   cloudinaryThumb,
@@ -35,6 +36,15 @@ import { getProductReviewSummary, reviewKeys } from '../../services/Review/Revie
 import { useAddToCart } from '../../hooks/useCart'
 import { formatVND } from '../../utils/format'
 import { BRAND } from '../../config/brand'
+
+/** Hai nút biểu tượng cạnh "Mua ngay" — cùng kích thước với nút chữ bên trái. */
+const ICON_ACTION_SX = {
+  border: '1px solid',
+  borderColor: 'divider',
+  width: 48,
+  height: 48,
+  alignSelf: 'center',
+} as const
 
 /** Ảnh lớn ~440px và thumbnail 64px — xin Cloudinary bản vừa đủ thay vì ảnh gốc. */
 const HERO_WIDTH = 800
@@ -50,10 +60,8 @@ export default function ProductDetailPage() {
   const { slug } = useParams<{ slug: string }>()
 
   const { data, isPending, isError } = useQuery({
-    queryKey: productKeys.detail(slug ?? ''),
-    queryFn: () => getProductBySlug(slug as string),
+    ...productDetailQuery(slug ?? ''),
     enabled: Boolean(slug),
-    retry: false, // 404 thì đừng thử lại 3 lần
   })
   const product = data?.product
 
@@ -316,8 +324,9 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
             <FavoriteButton
               productId={product.id}
               size="large"
-              sx={{ border: '1px solid', borderColor: 'divider', width: 48, height: 48, alignSelf: 'center' }}
+              sx={ICON_ACTION_SX}
             />
+            <CompareButton product={product} size="large" sx={ICON_ACTION_SX} />
           </Box>
 
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25, mt: 3, bgcolor: BRAND.paper, borderRadius: 3, p: 2 }}>

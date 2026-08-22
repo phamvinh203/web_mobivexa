@@ -4,6 +4,8 @@ import ProtectedRoute from './ProtectedRoute'
 import HomePage from '../pages/Home/HomePage'
 import ProductListPage from '../pages/Product/ProductListPage'
 import ProductDetailPage from '../pages/Product/ProductDetailPage'
+import ComparePage from '../pages/Compare/ComparePage'
+import { COMPARE_PATH } from '../context/CompareContext'
 import CartPage from '../pages/Cart/CartPage'
 import CheckoutPage from '../pages/Checkout/CheckoutPage'
 import OrderSuccessPage from '../pages/Checkout/OrderSuccessPage'
@@ -35,6 +37,7 @@ export default function AppRouter() {
         <Route path="/san-pham" element={<ProductListPage />} />
         <Route path="/san-pham/:slug" element={<ProductDetailPage />} />
         <Route path="/danh-muc/:categorySlug" element={<ProductListPage />} />
+        <Route path={COMPARE_PATH} element={<ComparePage />} />
         <Route path="/gioi-thieu" element={<AboutPage />} />
         <Route path="/lien-he" element={<ContactPage />} />
         <Route path="/tin-tuc" element={<BlogListPage />} />

@@ -49,3 +49,19 @@ export async function getProductBySlug(slug: string): Promise<ProductDetailRespo
   const { data } = await axiosInstance.get<ProductDetailResponse>(`/products/${slug}`)
   return data
 }
+
+/**
+ * Options dùng chung cho mọi nơi cần chi tiết sản phẩm (trang chi tiết,
+ * useQueries của trang so sánh).
+ *
+ * `retry: false` phải đi kèm endpoint chứ không phải chép ở từng chỗ gọi: BE trả
+ * 404 cho cả slug sai LẪN sản phẩm ngừng bán, nên thử lại 3 lần chỉ để nhận đúng
+ * cái 404 đó — và trang so sánh thì treo skeleton ~7s cho mọi cột còn khoẻ.
+ */
+export function productDetailQuery(slug: string) {
+  return {
+    queryKey: productKeys.detail(slug),
+    queryFn: () => getProductBySlug(slug),
+    retry: false,
+  }
+}

@@ -2,6 +2,7 @@ import { Outlet } from 'react-router-dom'
 import Box from '@mui/material/Box'
 import Header from './Header'
 import Footer from './Footer'
+import CompareBar from '../Compare/CompareBar'
 
 export default function Layout() {
   return (
@@ -24,6 +25,9 @@ export default function Layout() {
       </Box>
 
       <Footer />
+
+      {/* Bám theo mọi trang: chọn sản phẩm ở trang chủ rồi sang danh mục vẫn thấy */}
+      <CompareBar />
     </Box>
   )
 }
