@@ -12,6 +12,7 @@ import ProfilePage from '../pages/Account/ProfilePage'
 import AddressPage from '../pages/Account/AddressPage'
 import ChangePasswordPage from '../pages/Account/ChangePasswordPage'
 import MyReviewsPage from '../pages/Account/MyReviewsPage'
+import FavoritePage from '../pages/Account/FavoritePage'
 import OrderHistoryPage from '../pages/Account/OrderHistoryPage'
 import OrderDetailPage from '../pages/Account/OrderDetailPage'
 import AboutPage from '../pages/About/AboutPage'
@@ -50,6 +51,7 @@ export default function AppRouter() {
           <Route path="/tai-khoan/dia-chi" element={<AddressPage />} />
           <Route path="/tai-khoan/doi-mat-khau" element={<ChangePasswordPage />} />
           <Route path="/tai-khoan/danh-gia" element={<MyReviewsPage />} />
+          <Route path="/tai-khoan/yeu-thich" element={<FavoritePage />} />
           <Route path="/tai-khoan/don-hang" element={<OrderHistoryPage />} />
           <Route path="/tai-khoan/don-hang/:orderId" element={<OrderDetailPage />} />
         </Route>

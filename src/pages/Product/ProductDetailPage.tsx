@@ -22,6 +22,7 @@ import VerifiedRoundedIcon from '@mui/icons-material/VerifiedRounded'
 import AutorenewRoundedIcon from '@mui/icons-material/AutorenewRounded'
 import ProductSection from '../../components/Home/ProductSection'
 import ProductReviews from '../../components/Review/ProductReviews'
+import FavoriteButton from '../../components/Product/FavoriteButton'
 import { getProductBySlug, getProducts, productKeys } from '../../services/Product/ProductService'
 import type { ProductDetail, ProductVariant } from '../../services/Product/ProductTypes'
 import {
@@ -312,6 +313,11 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
             >
               Mua ngay
             </Button>
+            <FavoriteButton
+              productId={product.id}
+              size="large"
+              sx={{ border: '1px solid', borderColor: 'divider', width: 48, height: 48, alignSelf: 'center' }}
+            />
           </Box>
 
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25, mt: 3, bgcolor: BRAND.paper, borderRadius: 3, p: 2 }}>

@@ -5,14 +5,17 @@
  * trang chi tiết chỉ muốn "giá hiển thị" và "giảm bao nhiêu %". Để mỗi component
  * tự bới mảng variants là chỗ nào cũng phải nhớ chuyện chuỗi/số.
  */
-import type {
-  FeaturedProduct,
-  ProductDetail,
-  ProductListItem,
-  ProductVariant,
-} from './ProductTypes'
+import type { ProductImage, ProductVariant } from './ProductTypes'
 
-type AnyProduct = ProductListItem | FeaturedProduct | ProductDetail
+/**
+ * Nêu THỨ CẦN thay vì liệt kê các nguồn cung: mọi hàm dưới đây chỉ đụng tới
+ * variants và images. Union bốn shape trước đây bắt mỗi endpoint mới trả sản
+ * phẩm phải quay lại sửa file này, dù nó chẳng thêm yêu cầu gì.
+ */
+interface AnyProduct {
+  variants: ProductVariant[]
+  images: ProductImage[]
+}
 
 /** Phiên bản đang bán. Endpoint chi tiết trả cả phiên bản đã ẩn nên phải tự lọc. */
 export function getActiveVariants(product: AnyProduct): ProductVariant[] {
