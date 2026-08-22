@@ -21,6 +21,7 @@ import Typography from '@mui/material/Typography'
 import SearchIcon from '@mui/icons-material/Search'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
+import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded'
 import PersonOutlineIcon from '@mui/icons-material/PersonOutlined'
 import MenuIcon from '@mui/icons-material/Menu'
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded'
@@ -28,6 +29,7 @@ import { toast } from 'react-toastify'
 import { useAuth } from '../../context/AuthContext'
 import { useCategories } from '../../hooks/useCategories'
 import { useCart } from '../../hooks/useCart'
+import { useFavoriteCount } from '../../hooks/useFavorites'
 import { ACCOUNT_NAV_ITEMS } from '../../config/accountNav'
 import { HEADER_HEIGHT } from '../../config/layout'
 import { BRAND } from '../../config/brand'
@@ -50,6 +52,9 @@ export default function Header() {
   const { categories } = useCategories({ enabled: mobileOpen })
   // useCart tự bỏ qua khi chưa đăng nhập — khách vãng lai không có giỏ ở server
   const { itemCount } = useCart()
+  // Cùng cache với trái tim trên mọi card — bấm tim ở đâu thì badge đổi ngay ở
+  // đây, không phải gọi thêm endpoint đếm riêng.
+  const favoriteCount = useFavoriteCount()
   const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null)
 
   const handleLogout = () => {
@@ -176,6 +181,11 @@ export default function Header() {
                 <PersonOutlineIcon />
               </IconButton>
             )}
+            <IconButton component={RouterLink} to="/tai-khoan/yeu-thich" aria-label="Sản phẩm yêu thích">
+              <Badge badgeContent={favoriteCount} color="error">
+                <FavoriteBorderRoundedIcon />
+              </Badge>
+            </IconButton>
             <IconButton component={RouterLink} to="/gio-hang" aria-label="Giỏ hàng">
               <Badge badgeContent={itemCount} color="primary">
                 <ShoppingCartOutlinedIcon />

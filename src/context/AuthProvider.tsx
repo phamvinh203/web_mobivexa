@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { setSessionExpiredHandler } from '../config/axiosInstance'
+import { queryClient } from '../config/queryClient'
 import { logout } from '../services/Auth/AuthService'
 import type { AuthUser } from '../services/Auth/AuthTypes'
 import {
@@ -34,6 +35,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
   }, [])
+
+  // Không queryKey nào gắn userId, nên cache của tài khoản cũ vẫn khớp key của
+  // tài khoản mới: đăng xuất rồi đăng nhập tài khoản khác mà không nạp lại
+  // trang là thấy giỏ hàng, đơn hàng và tim yêu thích của người trước cho tới
+  // khi refetch xong. Dọn ở ĐÂY vì mọi lối đổi phiên — signIn, signOut, hết
+  // hạn phiên, đồng bộ từ tab khác — đều đi qua setUser; đặt ở signOut thì ba
+  // lối còn lại vẫn hở, mà chống ở từng hook thì hook sau lại phải nhớ.
+  const userId = user?.id ?? null
+  const previousUserId = useRef(userId)
+  useEffect(() => {
+    if (previousUserId.current === userId) return
+    previousUserId.current = userId
+    queryClient.clear()
+  }, [userId])
 
   // Refresh token hỏng -> interceptor gọi vào đây. Trước kia nó tự chạy
   // window.location.href = '/login': nạp lại cả bundle và làm mất state.from mà

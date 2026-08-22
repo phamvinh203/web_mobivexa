@@ -138,8 +138,25 @@ export interface FeaturedProductsResponse {
   products: FeaturedProduct[]
 }
 
-/** Thứ ProductCard/ProductGrid/ProductSection nhận được — listing hoặc featured. */
-export type ProductCardItem = ProductListItem | FeaturedProduct
+/**
+ * Thứ ProductCard/ProductGrid/ProductSection nhận được.
+ *
+ * Cố tình là interface HẸP chứ không phải union ProductListItem | FeaturedProduct:
+ * GET /favorites trả product theo bộ select riêng (không kèm isFeatured,
+ * description, categoryId...) nhưng vẫn đủ để dựng card. Union sẽ chặn nó, còn
+ * bộ này thì cả ba nguồn — listing, featured, yêu thích — đều thoả.
+ */
+export interface ProductCardItem {
+  id: string
+  name: string
+  slug: string
+  brand: BrandRef
+  variants: ProductVariant[]
+  /** Chỉ ảnh bìa (BE `take: 1`), rỗng nếu sản phẩm chưa có ảnh. */
+  images: ProductImage[]
+  /** Vắng ở payload yêu thích — card chỉ ẩn badge "Nổi bật". */
+  isFeatured?: boolean
+}
 
 // ─── GET /products/:slug → 200 ────────────────────────────────────────────────
 

@@ -4,6 +4,7 @@ import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined'
 import ProductCard from './ProductCard'
 import EmptyState from '../common/EmptyState'
 import QueryErrorAlert from '../common/QueryErrorAlert'
+import type MuiSvgIcon from '@mui/material/SvgIcon'
 import type { ProductCardItem } from '../../services/Product/ProductTypes'
 
 const GRID_SX = {
@@ -22,6 +23,8 @@ interface ProductGridProps {
   skeletonCount?: number
   emptyTitle?: string
   emptyDescription?: string
+  /** Đổi biểu tượng khối trống — lưới yêu thích rỗng vì lý do khác lưới lọc rỗng. */
+  emptyIcon?: typeof MuiSvgIcon
 }
 
 export default function ProductGrid({
@@ -32,6 +35,7 @@ export default function ProductGrid({
   skeletonCount = 8,
   emptyTitle = 'Không tìm thấy sản phẩm',
   emptyDescription = 'Thử bỏ bớt bộ lọc hoặc xem toàn bộ sản phẩm.',
+  emptyIcon = Inventory2OutlinedIcon,
 }: ProductGridProps) {
   if (isError) {
     return <QueryErrorAlert message="Không tải được danh sách sản phẩm." onRetry={onRetry} />
@@ -56,7 +60,7 @@ export default function ProductGrid({
     return (
       <EmptyState
         compact
-        icon={Inventory2OutlinedIcon}
+        icon={emptyIcon}
         title={emptyTitle}
         description={emptyDescription}
         actionLabel="Xem tất cả sản phẩm"

@@ -5,6 +5,7 @@ import IconButton from '@mui/material/IconButton'
 import Chip from '@mui/material/Chip'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
 import ImageNotSupportedOutlinedIcon from '@mui/icons-material/ImageNotSupportedOutlined'
+import FavoriteButton from './FavoriteButton'
 import type { ProductCardItem } from '../../services/Product/ProductTypes'
 import {
   cloudinaryThumb,
@@ -19,6 +20,15 @@ import { BRAND } from '../../config/brand'
 
 /** Ô ảnh rộng ~200px; xin Cloudinary bản 400px cho màn hình retina. */
 const THUMB_WIDTH = 400
+
+/** Nút tròn nổi trên ảnh. Nằm trên link phủ kín card nên phải có zIndex riêng. */
+const FLOAT_BUTTON_SX = {
+  position: 'absolute',
+  zIndex: 2,
+  bgcolor: '#fff',
+  boxShadow: 2,
+  '&:hover': { bgcolor: '#fff' },
+} as const
 
 interface ProductCardProps {
   product: ProductCardItem
@@ -100,11 +110,14 @@ export default function ProductCard({ product }: ProductCardProps) {
           </Box>
         )}
 
+        {/* Góc trên phải: chừa góc trên trái cho chip giảm giá / nổi bật */}
+        <FavoriteButton productId={product.id} sx={{ ...FLOAT_BUTTON_SX, top: 8, right: 8 }} />
+
         <IconButton
           size="small"
           onClick={handleAddToCart}
           disabled={outOfStock || isPending}
-          sx={{ position: 'absolute', bottom: 8, right: 8, zIndex: 2, bgcolor: '#fff', boxShadow: 2, '&:hover': { bgcolor: '#fff' } }}
+          sx={{ ...FLOAT_BUTTON_SX, bottom: 8, right: 8 }}
           aria-label="Thêm vào giỏ hàng"
         >
           <ShoppingCartOutlinedIcon fontSize="small" />
