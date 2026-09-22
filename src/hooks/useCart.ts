@@ -36,8 +36,6 @@ export function useCart(): UseCartResult {
     items,
     itemCount: items.length,
     subtotal: items.reduce((sum, item) => sum + Number(item.variant.salePrice) * item.quantity, 0),
-    // enabled:false thì TanStack vẫn báo isPending — với khách vãng lai đó là
-    // "không có gì để chờ", không phải đang tải.
     isPending: isAuthenticated && isPending,
     isError,
     refetch,

@@ -111,7 +111,9 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
   const [tab, setTab] = useState(0)
   const [quantity, setQuantity] = useState(1)
   const [variantId, setVariantId] = useState<string | null>(() => getDisplayVariant(product)?.id ?? null)
-  const [imageIndex, setImageIndex] = useState(0)
+  // Ảnh người dùng tự bấm chọn. `null` nghĩa là "để ảnh chạy theo phiên bản" —
+  // giữ chỉ số trong mảng thì đổi phiên bản xong chỉ số cũ trỏ sang ảnh khác.
+  const [pickedImageUrl, setPickedImageUrl] = useState<string | null>(null)
 
   // Một object dùng cho cả queryKey lẫn queryFn — viết hai lần thì key mô tả
   // sai thứ vừa fetch nếu sau này chỉ sửa một chỗ.
@@ -135,8 +137,19 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
   const discountPercent = price?.discountPercent ?? 0
   const stock = selectedVariant?.stock ?? 0
 
-  const images = product.images
-  const currentImage = images[imageIndex] ?? null
+  // Phải dùng `||`: BE lưu CHUỖI RỖNG (không phải null) khi phiên bản không có
+  // ảnh riêng — cùng cái bẫy mà getVariantImageUrl() đã ghi.
+  const variantImageUrl = selectedVariant?.imageUrl || null
+
+  // Ảnh riêng của phiên bản đứng đầu dải nếu nó chưa nằm trong bộ ảnh sản phẩm,
+  // để bấm qua lại giữa nó và ảnh chung vẫn được.
+  const gallery: { id: string; url: string }[] =
+    variantImageUrl && !product.images.some((image) => image.url === variantImageUrl)
+      ? [{ id: `variant-${selectedVariant?.id}`, url: variantImageUrl }, ...product.images]
+      : product.images
+
+  // Thứ tự ưu tiên: ảnh vừa bấm → ảnh của phiên bản đang chọn → ảnh đầu tiên
+  const activeImageUrl = pickedImageUrl ?? variantImageUrl ?? gallery[0]?.url ?? null
   const related = (relatedQuery.data?.products ?? []).filter((p) => p.id !== product.id).slice(0, 4)
 
   const handleAddToCart = () => {
@@ -180,10 +193,10 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
               justifyContent: 'center',
             }}
           >
-            {currentImage ? (
+            {activeImageUrl ? (
               <Box
                 component="img"
-                src={cloudinaryThumb(currentImage.url, HERO_WIDTH)}
+                src={cloudinaryThumb(activeImageUrl, HERO_WIDTH)}
                 alt={product.name}
                 sx={{ width: '100%', height: '100%', objectFit: 'contain' }}
               />
@@ -197,17 +210,17 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
 
           {/* Ảnh sản phẩm có thể nhiều (8 ảnh là thường) — cuộn ngang kèm nút
               trượt thay vì xuống dòng đẩy cả trang dài ra */}
-          {images.length > 1 && (
+          {gallery.length > 1 && (
             <Box sx={{ mt: 1 }}>
               <ScrollRow gap={1.5} prevLabel="Xem ảnh trước" nextLabel="Xem ảnh tiếp theo">
-                {images.map((image, i) => (
+                {gallery.map((image, i) => (
                   <Box
                     key={image.id}
                     component="button"
                     type="button"
-                    onClick={() => setImageIndex(i)}
+                    onClick={() => setPickedImageUrl(image.url)}
                     aria-label={`Ảnh ${i + 1}`}
-                    aria-pressed={i === imageIndex}
+                    aria-pressed={image.url === activeImageUrl}
                     sx={{
                       width: 64,
                       height: 64,
@@ -216,10 +229,10 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
                       overflow: 'hidden',
                       bgcolor: BRAND.paper,
                       border: '2px solid',
-                      borderColor: i === imageIndex ? BRAND.teal : 'transparent',
+                      borderColor: image.url === activeImageUrl ? BRAND.teal : 'transparent',
                       cursor: 'pointer',
                       transition: 'border-color .2s',
-                      '&:hover': { borderColor: i === imageIndex ? BRAND.teal : 'divider' },
+                      '&:hover': { borderColor: image.url === activeImageUrl ? BRAND.teal : 'divider' },
                     }}
                   >
                     <Box
@@ -274,6 +287,10 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
                     onClick={() => {
                       setVariantId(variant.id)
                       setQuantity(1)
+                      // Chỉ nhường lại quyền chọn ảnh khi phiên bản mới CÓ ảnh
+                      // riêng. Không thì đổi màu lại quăng người dùng về ảnh
+                      // đầu tiên, dù chẳng có ảnh nào mới để khoe.
+                      if (variant.imageUrl) setPickedImageUrl(null)
                     }}
                     disabled={variant.stock === 0}
                     variant={variant.id === selectedVariant?.id ? 'contained' : 'outlined'}
