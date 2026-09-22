@@ -16,10 +16,23 @@ export type PaymentMethod = 'COD' | 'BANK_TRANSFER'
  * sang sản phẩm — sửa giá sau đó không làm đổi đơn cũ.
  * variantId có thể null nếu phiên bản đã bị xoá (onDelete: SetNull).
  */
+/**
+ * Ảnh của phiên bản đã mua, BE join kèm trong ORDER_INCLUDE. Null khi phiên bản
+ * đã bị xoá (onDelete: SetNull) — phần snapshot bên dưới vẫn còn nguyên.
+ *
+ * `imageUrl` có thể là CHUỖI RỖNG chứ không phải null khi phiên bản không có
+ * ảnh riêng; dùng getVariantImageUrl() để rơi về ảnh bìa sản phẩm cho đúng.
+ */
+export interface OrderItemVariantImage {
+  imageUrl: string | null
+  product: { images: { url: string }[] }
+}
+
 export interface OrderItem {
   id: string
   orderId: string
   variantId: string | null
+  variant: OrderItemVariantImage | null
   productName: string
   sku: string
   color: string | null

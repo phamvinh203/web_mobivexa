@@ -7,10 +7,26 @@ import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
 import Divider from '@mui/material/Divider'
 import Skeleton from '@mui/material/Skeleton'
+import FilterGroup from './FilterGroup'
 import type { Category } from '../../services/Category/CategoryTypes'
 import type { Brand } from '../../services/Brand/BrandTypes'
 import type { TagWithCount } from '../../services/Tag/TagTypes'
 import { PRICE_RANGES } from '../../config/priceRanges'
+
+const ALL_LABEL = 'Tất cả'
+
+/**
+ * Nhãn hiện cạnh tiêu đề khi nhóm đang đóng. Danh sách chưa tải xong thì trả
+ * undefined chứ đừng nói "Tất cả": vào qua /danh-muc/:slug là đã có bộ lọc rồi,
+ * nói "Tất cả" lúc đó là sai.
+ */
+function summaryOf(
+  items: { value: string; label: string }[],
+  selected: string,
+): string | undefined {
+  if (items.length === 0) return undefined
+  return items.find((item) => item.value === selected)?.label ?? ALL_LABEL
+}
 
 /** Nhóm radio "Tất cả + danh sách" — dùng cho danh mục, thương hiệu và khoảng giá. */
 function FilterRadioGroup({
@@ -36,7 +52,7 @@ function FilterRadioGroup({
 
   return (
     <RadioGroup value={value} onChange={(e) => onChange(e.target.value)}>
-      <FormControlLabel value="" control={<Radio size="small" />} label="Tất cả" />
+      <FormControlLabel value="" control={<Radio size="small" />} label={ALL_LABEL} />
       {items.map((item) => (
         <FormControlLabel
           key={item.id}
@@ -89,6 +105,10 @@ export default function ProductFilterSidebar({
 }: ProductFilterSidebarProps) {
   const hasFilter = Boolean(selectedCategory || selectedBrand || selectedTag || selectedPriceRange)
 
+  const categoryItems = categories.map((c) => ({ id: c.id, value: c.slug, label: c.name }))
+  const brandItems = brands.map((b) => ({ id: b.id, value: b.slug, label: b.name }))
+  const priceItems = PRICE_RANGES.map((r) => ({ id: r.id, value: r.id, label: r.label }))
+
   return (
     <Box>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
@@ -98,66 +118,61 @@ export default function ProductFilterSidebar({
         </Button>
       </Box>
 
-      <Divider sx={{ my: 1.5 }} />
+      <Divider sx={{ my: 1 }} />
 
       {/* BE lọc theo MỘT slug cho mỗi chiều nên đây là radio, không phải checkbox */}
-      <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-        Danh mục
-      </Typography>
-      <FilterRadioGroup
-        items={categories.map((c) => ({ id: c.id, value: c.slug, label: c.name }))}
-        value={selectedCategory}
-        onChange={onCategoryChange}
-        isLoading={categoriesLoading}
-      />
+      <FilterGroup title="Danh mục" summary={summaryOf(categoryItems, selectedCategory)}>
+        <FilterRadioGroup
+          items={categoryItems}
+          value={selectedCategory}
+          onChange={onCategoryChange}
+          isLoading={categoriesLoading}
+        />
+      </FilterGroup>
 
-      <Divider sx={{ my: 1.5 }} />
+      <Divider sx={{ my: 1 }} />
 
-      <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-        Thương hiệu
-      </Typography>
-      <FilterRadioGroup
-        items={brands.map((b) => ({ id: b.id, value: b.slug, label: b.name }))}
-        value={selectedBrand}
-        onChange={onBrandChange}
-        isLoading={brandsLoading}
-      />
+      <FilterGroup title="Thương hiệu" summary={summaryOf(brandItems, selectedBrand)}>
+        <FilterRadioGroup
+          items={brandItems}
+          value={selectedBrand}
+          onChange={onBrandChange}
+          isLoading={brandsLoading}
+        />
+      </FilterGroup>
 
       {/* Tag ít và ngắn nên để dạng chip cho gọn; số trong ngoặc là _count.productTags */}
       {(tagsLoading || tags.length > 0) && (
         <>
-          <Divider sx={{ my: 1.5 }} />
-          <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-            Khuyến mãi
-          </Typography>
-          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-            {tags.map((tag) => {
-              const active = tag.slug === selectedTag
-              return (
-                <Chip
-                  key={tag.id}
-                  label={`${tag.name} (${tag._count.productTags})`}
-                  size="small"
-                  variant={active ? 'filled' : 'outlined'}
-                  color={active ? 'primary' : 'default'}
-                  onClick={() => onTagChange(active ? '' : tag.slug)}
-                />
-              )
-            })}
-          </Box>
+          <Divider sx={{ my: 1 }} />
+          <FilterGroup
+            title="Khuyến mãi"
+            summary={summaryOf(tags.map((t) => ({ value: t.slug, label: t.name })), selectedTag)}
+          >
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', pt: 0.5 }}>
+              {tags.map((tag) => {
+                const active = tag.slug === selectedTag
+                return (
+                  <Chip
+                    key={tag.id}
+                    label={`${tag.name} (${tag._count.productTags})`}
+                    size="small"
+                    variant={active ? 'filled' : 'outlined'}
+                    color={active ? 'primary' : 'default'}
+                    onClick={() => onTagChange(active ? '' : tag.slug)}
+                  />
+                )
+              })}
+            </Box>
+          </FilterGroup>
         </>
       )}
 
-      <Divider sx={{ my: 1.5 }} />
+      <Divider sx={{ my: 1 }} />
 
-      <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-        Khoảng giá
-      </Typography>
-      <FilterRadioGroup
-        items={PRICE_RANGES.map((r) => ({ id: r.id, value: r.id, label: r.label }))}
-        value={selectedPriceRange}
-        onChange={onPriceRangeChange}
-      />
+      <FilterGroup title="Khoảng giá" summary={summaryOf(priceItems, selectedPriceRange)}>
+        <FilterRadioGroup items={priceItems} value={selectedPriceRange} onChange={onPriceRangeChange} />
+      </FilterGroup>
     </Box>
   )
 }

@@ -35,7 +35,7 @@ export default function AuthCard({ title, subtitle, children, footer }: AuthCard
         }}
       >
         <Box component={RouterLink} to="/" sx={{ display: 'flex', justifyContent: 'center', mb: 3 }}>
-          <Logo height={36} />
+          <Logo height={44} />
         </Box>
 
         <Typography variant="h5" sx={{ fontWeight: 800, textAlign: 'center' }}>

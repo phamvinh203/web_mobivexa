@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useParams, useNavigate, Link as RouterLink } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Box from '@mui/material/Box'
@@ -22,6 +22,7 @@ import VerifiedRoundedIcon from '@mui/icons-material/VerifiedRounded'
 import AutorenewRoundedIcon from '@mui/icons-material/AutorenewRounded'
 import ProductSection from '../../components/Home/ProductSection'
 import ProductReviews from '../../components/Review/ProductReviews'
+import ScrollRow from '../../components/common/ScrollRow'
 import FavoriteButton from '../../components/Product/FavoriteButton'
 import CompareButton from '../../components/Product/CompareButton'
 import { getProducts, productDetailQuery, productKeys } from '../../services/Product/ProductService'
@@ -36,6 +37,9 @@ import { getProductReviewSummary, reviewKeys } from '../../services/Review/Revie
 import { useAddToCart } from '../../hooks/useCart'
 import { formatVND } from '../../utils/format'
 import { BRAND } from '../../config/brand'
+
+// Kéo theo DOMPurify (~11KB gzip) mà chỉ dùng ở tab mô tả — tách khỏi bundle chính
+const RichText = lazy(() => import('../../components/common/RichText'))
 
 /** Hai nút biểu tượng cạnh "Mua ngay" — cùng kích thước với nút chữ bên trái. */
 const ICON_ACTION_SX = {
@@ -107,7 +111,9 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
   const [tab, setTab] = useState(0)
   const [quantity, setQuantity] = useState(1)
   const [variantId, setVariantId] = useState<string | null>(() => getDisplayVariant(product)?.id ?? null)
-  const [imageIndex, setImageIndex] = useState(0)
+  // Ảnh người dùng tự bấm chọn. `null` nghĩa là "để ảnh chạy theo phiên bản" —
+  // giữ chỉ số trong mảng thì đổi phiên bản xong chỉ số cũ trỏ sang ảnh khác.
+  const [pickedImageUrl, setPickedImageUrl] = useState<string | null>(null)
 
   // Một object dùng cho cả queryKey lẫn queryFn — viết hai lần thì key mô tả
   // sai thứ vừa fetch nếu sau này chỉ sửa một chỗ.
@@ -131,8 +137,19 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
   const discountPercent = price?.discountPercent ?? 0
   const stock = selectedVariant?.stock ?? 0
 
-  const images = product.images
-  const currentImage = images[imageIndex] ?? null
+  // Phải dùng `||`: BE lưu CHUỖI RỖNG (không phải null) khi phiên bản không có
+  // ảnh riêng — cùng cái bẫy mà getVariantImageUrl() đã ghi.
+  const variantImageUrl = selectedVariant?.imageUrl || null
+
+  // Ảnh riêng của phiên bản đứng đầu dải nếu nó chưa nằm trong bộ ảnh sản phẩm,
+  // để bấm qua lại giữa nó và ảnh chung vẫn được.
+  const gallery: { id: string; url: string }[] =
+    variantImageUrl && !product.images.some((image) => image.url === variantImageUrl)
+      ? [{ id: `variant-${selectedVariant?.id}`, url: variantImageUrl }, ...product.images]
+      : product.images
+
+  // Thứ tự ưu tiên: ảnh vừa bấm → ảnh của phiên bản đang chọn → ảnh đầu tiên
+  const activeImageUrl = pickedImageUrl ?? variantImageUrl ?? gallery[0]?.url ?? null
   const related = (relatedQuery.data?.products ?? []).filter((p) => p.id !== product.id).slice(0, 4)
 
   const handleAddToCart = () => {
@@ -176,10 +193,10 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
               justifyContent: 'center',
             }}
           >
-            {currentImage ? (
+            {activeImageUrl ? (
               <Box
                 component="img"
-                src={cloudinaryThumb(currentImage.url, HERO_WIDTH)}
+                src={cloudinaryThumb(activeImageUrl, HERO_WIDTH)}
                 alt={product.name}
                 sx={{ width: '100%', height: '100%', objectFit: 'contain' }}
               />
@@ -191,32 +208,43 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
             )}
           </Box>
 
-          {images.length > 1 && (
-            <Box sx={{ display: 'flex', gap: 1.5, mt: 1.5, flexWrap: 'wrap' }}>
-              {images.map((image, i) => (
-                <Box
-                  key={image.id}
-                  onClick={() => setImageIndex(i)}
-                  sx={{
-                    width: 64,
-                    height: 64,
-                    borderRadius: 2,
-                    overflow: 'hidden',
-                    bgcolor: BRAND.paper,
-                    border: '2px solid',
-                    borderColor: i === imageIndex ? BRAND.teal : 'transparent',
-                    cursor: 'pointer',
-                  }}
-                >
+          {/* Ảnh sản phẩm có thể nhiều (8 ảnh là thường) — cuộn ngang kèm nút
+              trượt thay vì xuống dòng đẩy cả trang dài ra */}
+          {gallery.length > 1 && (
+            <Box sx={{ mt: 1 }}>
+              <ScrollRow gap={1.5} prevLabel="Xem ảnh trước" nextLabel="Xem ảnh tiếp theo">
+                {gallery.map((image, i) => (
                   <Box
-                    component="img"
-                    src={cloudinaryThumb(image.url, THUMB_WIDTH)}
-                    alt=""
-                    loading="lazy"
-                    sx={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                  />
-                </Box>
-              ))}
+                    key={image.id}
+                    component="button"
+                    type="button"
+                    onClick={() => setPickedImageUrl(image.url)}
+                    aria-label={`Ảnh ${i + 1}`}
+                    aria-pressed={image.url === activeImageUrl}
+                    sx={{
+                      width: 64,
+                      height: 64,
+                      p: 0,
+                      borderRadius: 2,
+                      overflow: 'hidden',
+                      bgcolor: BRAND.paper,
+                      border: '2px solid',
+                      borderColor: image.url === activeImageUrl ? BRAND.teal : 'transparent',
+                      cursor: 'pointer',
+                      transition: 'border-color .2s',
+                      '&:hover': { borderColor: image.url === activeImageUrl ? BRAND.teal : 'divider' },
+                    }}
+                  >
+                    <Box
+                      component="img"
+                      src={cloudinaryThumb(image.url, THUMB_WIDTH)}
+                      alt=""
+                      loading="lazy"
+                      sx={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                    />
+                  </Box>
+                ))}
+              </ScrollRow>
             </Box>
           )}
         </Box>
@@ -236,10 +264,6 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
             {product.name}
           </Typography>
 
-          <Typography sx={{ color: 'text.secondary', mt: 1 }}>
-            Thương hiệu <strong>{product.brand.name}</strong>
-            {selectedVariant && ` · SKU ${selectedVariant.sku}`}
-          </Typography>
 
           <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, mt: 2, flexWrap: 'wrap' }}>
             <Typography variant="h4" sx={{ fontWeight: 800, color: 'error.main' }}>
@@ -263,6 +287,10 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
                     onClick={() => {
                       setVariantId(variant.id)
                       setQuantity(1)
+                      // Chỉ nhường lại quyền chọn ảnh khi phiên bản mới CÓ ảnh
+                      // riêng. Không thì đổi màu lại quăng người dùng về ảnh
+                      // đầu tiên, dù chẳng có ảnh nào mới để khoe.
+                      if (variant.imageUrl) setPickedImageUrl(null)
                     }}
                     disabled={variant.stock === 0}
                     variant={variant.id === selectedVariant?.id ? 'contained' : 'outlined'}
@@ -276,9 +304,7 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
             </Box>
           )}
 
-          <Typography sx={{ color: stock > 0 ? 'text.secondary' : 'error.main', mt: 2, fontWeight: 600 }}>
-            {stock > 0 ? `Còn ${stock} sản phẩm` : 'Hết hàng'}
-          </Typography>
+
 
           <Divider sx={{ my: 3 }} />
 
@@ -368,11 +394,17 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
           </Box>
         )}
 
+        {/* Mô tả do trình soạn thảo bên admin sinh ra là HTML, không phải văn
+            bản thuần — in thẳng thì người dùng đọc được cả thẻ <h2><strong> */}
         {tab === 1 && (
-          <Box sx={{ py: 3, maxWidth: 640 }}>
-            <Typography sx={{ color: 'text.secondary', lineHeight: 1.8, whiteSpace: 'pre-line' }}>
-              {product.description || 'Sản phẩm chưa có mô tả.'}
-            </Typography>
+          <Box sx={{ py: 3, maxWidth: 720 }}>
+            {product.description ? (
+              <Suspense fallback={<Skeleton height={240} />}>
+                <RichText html={product.description} />
+              </Suspense>
+            ) : (
+              <Typography sx={{ color: 'text.secondary' }}>Sản phẩm chưa có mô tả.</Typography>
+            )}
           </Box>
         )}
 

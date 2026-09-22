@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router-dom'
 import AppBar from '@mui/material/AppBar'
 import Toolbar from '@mui/material/Toolbar'
+import Container from '@mui/material/Container'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import IconButton from '@mui/material/IconButton'
@@ -40,6 +41,20 @@ const NAV_LINKS = [
   { to: '/gioi-thieu', label: 'Giới thiệu' },
   { to: '/lien-he', label: 'Liên hệ' },
 ]
+
+// Dùng chung cho ô tìm kiếm desktop và ô bung ra trên mobile
+const searchFieldSx = {
+  display: 'flex',
+  alignItems: 'center',
+  height: 42,
+  px: 2,
+  borderRadius: 999,
+  bgcolor: BRAND.paper,
+  border: '1px solid',
+  borderColor: 'divider',
+  transition: 'border-color .15s, background-color .15s',
+  '&:focus-within': { borderColor: BRAND.teal, bgcolor: '#fff' },
+} as const
 
 export default function Header() {
   const navigate = useNavigate()
@@ -79,135 +94,144 @@ export default function Header() {
         elevation={0}
         sx={{ bgcolor: '#fff', borderBottom: '1px solid', borderColor: 'divider' }}
       >
-        <Toolbar sx={{ height: HEADER_HEIGHT, minHeight: HEADER_HEIGHT, gap: 2 }}>
-          <IconButton
-            edge="start"
-            sx={{ display: { xs: 'inline-flex', md: 'none' } }}
-            onClick={() => setMobileOpen(true)}
-            aria-label="Mở menu"
-          >
-            <MenuIcon />
-          </IconButton>
-
-          <Box component={RouterLink} to="/" sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-            <Logo height={34} />
-          </Box>
-
-          <Box sx={{ display: { xs: 'none', md: 'flex' }, gap: 0.5, ml: 2 }}>
-            {NAV_LINKS.map((link) => (
-              <Button key={link.to} component={RouterLink} to={link.to} sx={{ color: 'text.primary' }}>
-                {link.label}
-              </Button>
-            ))}
-          </Box>
-
-          <Box
-            component="form"
-            onSubmit={handleSearchSubmit}
-            sx={{
-              flex: 1,
-              display: { xs: 'none', sm: 'flex' },
-              alignItems: 'center',
-              bgcolor: BRAND.paper,
-              borderRadius: 999,
-              px: 2,
-              py: 0.5,
-              ml: 2,
-            }}
-          >
-            <SearchIcon sx={{ color: 'text.secondary', mr: 1 }} fontSize="small" />
-            <InputBase
-              placeholder="Tìm sản phẩm..."
-              fullWidth
-              value={searchValue}
-              onChange={(e) => setSearchValue(e.target.value)}
-            />
-          </Box>
-
-          <Box sx={{ display: 'flex', alignItems: 'center', ml: 'auto', gap: 0.5 }}>
+        {/* Container để logo/giỏ hàng thẳng hàng với nội dung trang và footer */}
+        <Toolbar disableGutters sx={{ height: HEADER_HEIGHT, minHeight: HEADER_HEIGHT }}>
+          <Container maxWidth="lg" sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.5, md: 2 } }}>
             <IconButton
-              sx={{ display: { xs: 'inline-flex', sm: 'none' } }}
-              onClick={() => setMobileSearchOpen((v) => !v)}
-              aria-label="Tìm kiếm"
+              edge="start"
+              sx={{ display: { xs: 'inline-flex', md: 'none' } }}
+              onClick={() => setMobileOpen(true)}
+              aria-label="Mở menu"
             >
-              <SearchIcon />
+              <MenuIcon />
             </IconButton>
-            {user ? (
-              <>
-                <IconButton onClick={(e) => setAccountAnchor(e.currentTarget)} aria-label="Tài khoản">
-                  {user.avatarUrl ? (
-                    <Avatar src={user.avatarUrl} alt={user.fullName} sx={{ width: 28, height: 28 }} />
-                  ) : (
-                    <PersonOutlineIcon />
-                  )}
-                </IconButton>
-                <Menu
-                  anchorEl={accountAnchor}
-                  open={Boolean(accountAnchor)}
-                  onClose={() => setAccountAnchor(null)}
-                  anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                  transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-                  slotProps={{ paper: { sx: { minWidth: 220, borderRadius: 2 } } }}
+
+            <Box
+              component={RouterLink}
+              to="/"
+              sx={{ display: 'flex', alignItems: 'center', flexShrink: 0, textDecoration: 'none' }}
+            >
+              <Logo height={{ xs: 34, sm: 38, md: 44 }} />
+            </Box>
+
+            <Box sx={{ display: { xs: 'none', md: 'flex' }, gap: 0.5, flexShrink: 0 }}>
+              {NAV_LINKS.map((link) => (
+                <Button
+                  key={link.to}
+                  component={RouterLink}
+                  to={link.to}
+                  sx={{
+                    color: 'text.primary',
+                    fontWeight: 600,
+                    px: 1.5,
+                    borderRadius: 999,
+                    whiteSpace: 'nowrap',
+                    '&:hover': { bgcolor: BRAND.paper },
+                  }}
                 >
-                  <Box sx={{ px: 2, py: 1 }}>
-                    <Typography variant="subtitle2" noWrap>
-                      {user.fullName}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" noWrap>
-                      {user.email}
-                    </Typography>
-                  </Box>
-                  <Divider />
-                  {ACCOUNT_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-                    <MenuItem
-                      key={to}
-                      component={RouterLink}
-                      to={to}
-                      onClick={() => setAccountAnchor(null)}
-                    >
-                      <Icon fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />
-                      {label}
-                    </MenuItem>
-                  ))}
-                  <Divider />
-                  <MenuItem onClick={handleLogout} sx={{ color: 'error.main' }}>
-                    <LogoutRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
-                    Đăng xuất
-                  </MenuItem>
-                </Menu>
-              </>
-            ) : (
-              <IconButton component={RouterLink} to="/login" aria-label="Đăng nhập">
-                <PersonOutlineIcon />
+                  {link.label}
+                </Button>
+              ))}
+            </Box>
+
+            <Box
+              component="form"
+              onSubmit={handleSearchSubmit}
+              sx={{
+                ...searchFieldSx,
+                display: { xs: 'none', sm: 'flex' },
+                // Chặn maxWidth để ô tìm kiếm không kéo dài hết màn hình rộng
+                flex: 1,
+                minWidth: 0,
+                maxWidth: 600,
+              }}
+            >
+              <SearchIcon sx={{ color: 'text.secondary', mr: 1 }} fontSize="small" />
+              <InputBase
+                placeholder="Tìm sản phẩm..."
+                fullWidth
+                value={searchValue}
+                onChange={(e) => setSearchValue(e.target.value)}
+                sx={{ fontSize: 15 }}
+              />
+            </Box>
+
+            <Box sx={{ display: 'flex', alignItems: 'center', ml: 'auto', gap: { xs: 0, sm: 0.5 } }}>
+              <IconButton
+                sx={{ display: { xs: 'inline-flex', sm: 'none' } }}
+                onClick={() => setMobileSearchOpen((v) => !v)}
+                aria-label="Tìm kiếm"
+              >
+                <SearchIcon />
               </IconButton>
-            )}
-            <IconButton component={RouterLink} to="/tai-khoan/yeu-thich" aria-label="Sản phẩm yêu thích">
-              <Badge badgeContent={favoriteCount} color="error">
-                <FavoriteBorderRoundedIcon />
-              </Badge>
-            </IconButton>
-            <IconButton component={RouterLink} to="/gio-hang" aria-label="Giỏ hàng">
-              <Badge badgeContent={itemCount} color="primary">
-                <ShoppingCartOutlinedIcon />
-              </Badge>
-            </IconButton>
-          </Box>
+              {user ? (
+                <>
+                  <IconButton onClick={(e) => setAccountAnchor(e.currentTarget)} aria-label="Tài khoản">
+                    {user.avatarUrl ? (
+                      <Avatar src={user.avatarUrl} alt={user.fullName} sx={{ width: 28, height: 28 }} />
+                    ) : (
+                      <PersonOutlineIcon />
+                    )}
+                  </IconButton>
+                  <Menu
+                    anchorEl={accountAnchor}
+                    open={Boolean(accountAnchor)}
+                    onClose={() => setAccountAnchor(null)}
+                    anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                    transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+                    slotProps={{ paper: { sx: { minWidth: 220, borderRadius: 2 } } }}
+                  >
+                    <Box sx={{ px: 2, py: 1 }}>
+                      <Typography variant="subtitle2" noWrap>
+                        {user.fullName}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" noWrap>
+                        {user.email}
+                      </Typography>
+                    </Box>
+                    <Divider />
+                    {ACCOUNT_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+                      <MenuItem
+                        key={to}
+                        component={RouterLink}
+                        to={to}
+                        onClick={() => setAccountAnchor(null)}
+                      >
+                        <Icon fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />
+                        {label}
+                      </MenuItem>
+                    ))}
+                    <Divider />
+                    <MenuItem onClick={handleLogout} sx={{ color: 'error.main' }}>
+                      <LogoutRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />
+                      Đăng xuất
+                    </MenuItem>
+                  </Menu>
+                </>
+              ) : (
+                <IconButton component={RouterLink} to="/login" aria-label="Đăng nhập">
+                  <PersonOutlineIcon />
+                </IconButton>
+              )}
+              <IconButton component={RouterLink} to="/tai-khoan/yeu-thich" aria-label="Sản phẩm yêu thích">
+                <Badge badgeContent={favoriteCount} color="error">
+                  <FavoriteBorderRoundedIcon />
+                </Badge>
+              </IconButton>
+              <IconButton component={RouterLink} to="/gio-hang" aria-label="Giỏ hàng">
+                <Badge badgeContent={itemCount} color="primary">
+                  <ShoppingCartOutlinedIcon />
+                </Badge>
+              </IconButton>
+            </Box>
+          </Container>
         </Toolbar>
 
         <Collapse in={mobileSearchOpen} sx={{ display: { xs: 'block', sm: 'none' } }}>
           <Box
             component="form"
             onSubmit={handleSearchSubmit}
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              bgcolor: BRAND.paper,
-              borderRadius: 999,
-              px: 2,
-              py: 0.5,
-              mx: 2,
-              mb: 1.5,
-            }}
+            sx={{ ...searchFieldSx, mx: 2, mb: 1.5, pr: 0.5 }}
           >
             <SearchIcon sx={{ color: 'text.secondary', mr: 1 }} fontSize="small" />
             <InputBase
@@ -216,6 +240,7 @@ export default function Header() {
               autoFocus
               value={searchValue}
               onChange={(e) => setSearchValue(e.target.value)}
+              sx={{ fontSize: 15 }}
             />
             <IconButton size="small" onClick={() => setMobileSearchOpen(false)} aria-label="Đóng tìm kiếm">
               <CloseRoundedIcon fontSize="small" />
