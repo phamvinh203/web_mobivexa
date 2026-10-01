@@ -21,8 +21,8 @@ export function BotAvatar() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        color: '#fff',
-        background: `linear-gradient(135deg, ${BRAND.teal}, ${BRAND.blue})`,
+        bgcolor: BRAND.teal,
+        color: BRAND.ink,
       }}
     >
       <SupportAgentRoundedIcon sx={{ fontSize: 17 }} />
@@ -55,6 +55,19 @@ export default memo(function MessageBubble({ entry, onRetry, onOpenProduct }: Me
     () => (entry.isError ? '' : renderChatMarkdown(entry.content)),
     [entry.isError, entry.content],
   )
+
+  // Bot vừa được tạo lượt trả lời nhưng chữ/card chưa kịp đổ về (useChat push
+  // entry với content rỗng ngay khi gửi): bong bóng rỗng chỉ là khoảng trắng,
+  // khối "đang soạn" 3 chấm ở ChatPanel đã đại diện cho giai đoạn này.
+  if (
+    !isUser &&
+    !entry.isError &&
+    entry.isStreaming &&
+    entry.content === '' &&
+    (entry.products?.length ?? 0) === 0
+  ) {
+    return null
+  }
 
   if (isUser) {
     return (
