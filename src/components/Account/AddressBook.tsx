@@ -5,10 +5,10 @@ import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
-import Skeleton from '@mui/material/Skeleton'
 import Alert from '@mui/material/Alert'
 import AddRoundedIcon from '@mui/icons-material/AddRounded'
 import AddressFormDialog from './AddressFormDialog'
+import Loading from '../common/Loading'
 import { deleteAddress, getAddresses, setDefaultAddress, userKeys } from '../../services/User/UserService'
 import type { Address } from '../../services/User/UserTypes'
 import { toastApiError } from '../../utils/apiError'
@@ -84,12 +84,7 @@ export default function AddressBook() {
         </Button>
       </Box>
 
-      {isPending && (
-        <Box sx={{ display: 'grid', gap: 1.5 }}>
-          <Skeleton variant="rounded" height={104} />
-          <Skeleton variant="rounded" height={104} />
-        </Box>
-      )}
+      {isPending && <Loading fullScreen={false} label="Đang tải sổ địa chỉ..." />}
 
       {isError && (
         <Alert

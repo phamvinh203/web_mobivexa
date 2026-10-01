@@ -6,14 +6,14 @@ import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import Button from '@mui/material/Button'
 import Rating from '@mui/material/Rating'
-import Skeleton from '@mui/material/Skeleton'
 import Divider from '@mui/material/Divider'
 import RateReviewOutlinedIcon from '@mui/icons-material/RateReviewOutlined'
 import AccountLayout from '../../components/Account/AccountLayout'
 import ReviewFormDialog from '../../components/Review/ReviewFormDialog'
 import ProductThumb from '../../components/common/ProductThumb'
 import EmptyState from '../../components/common/EmptyState'
-import QueryErrorAlert from '../../components/common/QueryErrorAlert'
+import ErrorPage from '../../components/common/Error'
+import Loading from '../../components/common/Loading'
 import PaginationBar from '../../components/common/PaginationBar'
 import { usePageParam } from '../../hooks/usePageParam'
 import {
@@ -62,11 +62,7 @@ export default function MyReviewsPage() {
   if (isLoading) {
     return (
       <AccountLayout title="Đánh giá" description="Đánh giá sản phẩm đã nhận và quản lý nhận xét của bạn.">
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          {[0, 1].map((i) => (
-            <Skeleton key={i} variant="rounded" height={96} />
-          ))}
-        </Box>
+        <Loading fullScreen={false} label="Đang tải đánh giá..." />
       </AccountLayout>
     )
   }
@@ -74,8 +70,7 @@ export default function MyReviewsPage() {
   if (pendingQuery.isError || mineQuery.isError) {
     return (
       <AccountLayout title="Đánh giá" description="Đánh giá sản phẩm đã nhận và quản lý nhận xét của bạn.">
-        <QueryErrorAlert
-          message="Không tải được đánh giá."
+        <ErrorPage
           onRetry={() => {
             pendingQuery.refetch()
             mineQuery.refetch()

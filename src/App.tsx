@@ -9,22 +9,25 @@ import AppRouter from './routes/AppRouter'
 import { AuthProvider } from './context/AuthProvider'
 import { CompareProvider } from './context/CompareProvider'
 import ChatWidget from './components/Chat/ChatWidget'
+import ErrorBoundary from './components/common/ErrorBoundary'
 
 function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <CompareProvider>
-            <AppRouter />
-            {/* Ngoài <Routes> nên có mặt ở MỌI trang, kể cả trang đăng nhập, và
-                hội thoại đang dở không bị dựng lại mỗi lần đổi trang */}
-            <ChatWidget />
-          </CompareProvider>
-        </AuthProvider>
-      </QueryClientProvider>
-      <ToastContainer position="bottom-right" autoClose={2000} newestOnTop />
+      <ErrorBoundary>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <CompareProvider>
+              <AppRouter />
+              {/* Ngoài <Routes> nên có mặt ở MỌI trang, kể cả trang đăng nhập, và
+                  hội thoại đang dở không bị dựng lại mỗi lần đổi trang */}
+              <ChatWidget />
+            </CompareProvider>
+          </AuthProvider>
+        </QueryClientProvider>
+        <ToastContainer position="bottom-right" autoClose={2000} newestOnTop />
+      </ErrorBoundary>
     </ThemeProvider>
   )
 }

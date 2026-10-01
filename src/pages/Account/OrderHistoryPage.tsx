@@ -3,10 +3,10 @@ import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import Chip from '@mui/material/Chip'
-import Skeleton from '@mui/material/Skeleton'
 import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded'
 import AccountLayout from '../../components/Account/AccountLayout'
 import EmptyState from '../../components/common/EmptyState'
+import Loading from '../../components/common/Loading'
 import QueryErrorAlert from '../../components/common/QueryErrorAlert'
 import PaginationBar from '../../components/common/PaginationBar'
 import ProductThumb from '../../components/common/ProductThumb'
@@ -38,13 +38,7 @@ export default function OrderHistoryPage() {
 
   return (
     <AccountLayout title="Đơn hàng" description="Theo dõi trạng thái các đơn bạn đã đặt.">
-      {isPending && (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} variant="rounded" height={112} />
-          ))}
-        </Box>
-      )}
+      {isPending && <Loading fullScreen={false} label="Đang tải đơn hàng..." />}
 
       {isError && <QueryErrorAlert message="Không tải được danh sách đơn hàng." onRetry={() => refetch()} />}
 

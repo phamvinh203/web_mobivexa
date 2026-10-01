@@ -5,12 +5,12 @@ import Box from '@mui/material/Box'
 import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
 import Button from '@mui/material/Button'
-import Skeleton from '@mui/material/Skeleton'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
 import CartItemRow from '../../components/Cart/CartItemRow'
 import OrderSummaryCard from '../../components/Cart/OrderSummaryCard'
 import EmptyState from '../../components/common/EmptyState'
-import QueryErrorAlert from '../../components/common/QueryErrorAlert'
+import ErrorPage from '../../components/common/Error'
+import Loading from '../../components/common/Loading'
 import { cartKeys, clearCart, removeCartItem, updateCartItem } from '../../services/Cart/CartService'
 import { useCart } from '../../hooks/useCart'
 import { SHIPPING_FEE } from '../../config/orderStatus'
@@ -50,27 +50,11 @@ export default function CartPage() {
   })
 
   if (isPending) {
-    return (
-      <Container sx={{ py: 4 }}>
-        <Skeleton width={280} height={48} sx={{ mb: 3 }} />
-        <Box sx={{ display: 'flex', gap: 4, alignItems: 'flex-start', flexDirection: { xs: 'column', md: 'row' } }}>
-          <Box sx={{ flex: 2, width: '100%' }}>
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} variant="rounded" height={110} sx={{ mb: 2 }} />
-            ))}
-          </Box>
-          <Skeleton variant="rounded" height={260} sx={{ flex: 1, width: '100%' }} />
-        </Box>
-      </Container>
-    )
+    return <Loading fullScreen={false} label="Đang tải giỏ hàng..." />
   }
 
   if (isError) {
-    return (
-      <Container sx={{ py: 4 }}>
-        <QueryErrorAlert message="Không tải được giỏ hàng." onRetry={() => refetch()} />
-      </Container>
-    )
+    return <ErrorPage onRetry={() => refetch()} />
   }
 
   if (itemCount === 0) {

@@ -11,13 +11,13 @@ import FormControlLabel from '@mui/material/FormControlLabel'
 import Radio from '@mui/material/Radio'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
-import Skeleton from '@mui/material/Skeleton'
 import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded'
 import AccountBalanceRoundedIcon from '@mui/icons-material/AccountBalanceRounded'
 import CheckoutReviewRow from '../../components/Checkout/CheckoutReviewRow'
 import OrderSummaryCard from '../../components/Cart/OrderSummaryCard'
 import CouponField from '../../components/Coupon/CouponField'
-import QueryErrorAlert from '../../components/common/QueryErrorAlert'
+import ErrorPage from '../../components/common/Error'
+import Loading from '../../components/common/Loading'
 import { cartKeys } from '../../services/Cart/CartService'
 import { createOrder, orderKeys } from '../../services/Order/OrderService'
 import type { PaymentMethod } from '../../services/Order/OrderTypes'
@@ -103,28 +103,17 @@ export default function CheckoutPage() {
   }
 
   if (cartPending || addressQuery.isPending) {
-    return (
-      <Container sx={{ py: 4 }}>
-        <Skeleton width={220} height={48} sx={{ mb: 3 }} />
-        <Box sx={{ display: 'flex', gap: 4, flexDirection: { xs: 'column', md: 'row' } }}>
-          <Skeleton variant="rounded" height={420} sx={{ flex: 2, width: '100%' }} />
-          <Skeleton variant="rounded" height={260} sx={{ flex: 1, width: '100%' }} />
-        </Box>
-      </Container>
-    )
+    return <Loading fullScreen={false} label="Đang chuẩn bị thanh toán..." />
   }
 
   if (cartError || addressQuery.isError) {
     return (
-      <Container sx={{ py: 4 }}>
-        <QueryErrorAlert
-          message="Không tải được thông tin thanh toán."
-          onRetry={() => {
-            refetch()
-            addressQuery.refetch()
-          }}
-        />
-      </Container>
+      <ErrorPage
+        onRetry={() => {
+          refetch()
+          addressQuery.refetch()
+        }}
+      />
     )
   }
 

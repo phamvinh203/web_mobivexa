@@ -25,6 +25,7 @@ import ProductReviews from '../../components/Review/ProductReviews'
 import ScrollRow from '../../components/common/ScrollRow'
 import FavoriteButton from '../../components/Product/FavoriteButton'
 import CompareButton from '../../components/Product/CompareButton'
+import Loading from '../../components/common/Loading'
 import { getProducts, productDetailQuery, productKeys } from '../../services/Product/ProductService'
 import type { ProductDetail, ProductVariant } from '../../services/Product/ProductTypes'
 import {
@@ -70,20 +71,7 @@ export default function ProductDetailPage() {
   const product = data?.product
 
   if (isPending) {
-    return (
-      <Container sx={{ py: 4 }}>
-        <Skeleton width={280} height={24} sx={{ mb: 2 }} />
-        <Box sx={{ display: 'flex', gap: { xs: 3, md: 5 }, flexDirection: { xs: 'column', md: 'row' } }}>
-          <Skeleton variant="rounded" sx={{ flex: 1, maxWidth: { md: 440 }, aspectRatio: '1 / 1' }} />
-          <Box sx={{ flex: 1 }}>
-            <Skeleton height={48} width="80%" />
-            <Skeleton height={40} width="40%" sx={{ mt: 2 }} />
-            <Skeleton height={80} sx={{ mt: 2 }} />
-            <Skeleton variant="rounded" height={48} width={240} sx={{ mt: 3 }} />
-          </Box>
-        </Box>
-      </Container>
-    )
+    return <Loading fullScreen={false} label="Đang tải sản phẩm..." />
   }
 
   // BE trả 404 cho cả sản phẩm không tồn tại lẫn sản phẩm đã bị ẩn

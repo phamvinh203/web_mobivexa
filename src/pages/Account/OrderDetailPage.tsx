@@ -12,10 +12,10 @@ import Divider from '@mui/material/Divider'
 import Stepper from '@mui/material/Stepper'
 import Step from '@mui/material/Step'
 import StepLabel from '@mui/material/StepLabel'
-import Skeleton from '@mui/material/Skeleton'
 import CancelRoundedIcon from '@mui/icons-material/CancelRounded'
 import OrderItemRow from '../../components/Order/OrderItemRow'
 import SummaryRow from '../../components/common/SummaryRow'
+import Loading from '../../components/common/Loading'
 import QueryErrorAlert from '../../components/common/QueryErrorAlert'
 import { cancelOrder, getMyOrder, orderKeys } from '../../services/Order/OrderService'
 import {
@@ -57,17 +57,7 @@ export default function OrderDetailPage() {
   })
 
   if (isPending) {
-    return (
-      <Container sx={{ py: 4 }}>
-        <Skeleton width={260} height={24} sx={{ mb: 2 }} />
-        <Skeleton width={320} height={48} sx={{ mb: 3 }} />
-        <Skeleton variant="rounded" height={120} sx={{ mb: 3 }} />
-        <Box sx={{ display: 'flex', gap: 4, flexDirection: { xs: 'column', md: 'row' } }}>
-          <Skeleton variant="rounded" height={220} sx={{ flex: 2, width: '100%' }} />
-          <Skeleton variant="rounded" height={260} sx={{ flex: 1, width: '100%' }} />
-        </Box>
-      </Container>
-    )
+    return <Loading fullScreen={false} label="Đang tải đơn hàng..." />
   }
 
   if (isError || !data) {

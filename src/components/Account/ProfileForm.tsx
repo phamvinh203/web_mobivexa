@@ -8,7 +8,6 @@ import Typography from '@mui/material/Typography'
 import TextField from '@mui/material/TextField'
 import Button from '@mui/material/Button'
 import Avatar from '@mui/material/Avatar'
-import Skeleton from '@mui/material/Skeleton'
 import Alert from '@mui/material/Alert'
 import IconButton from '@mui/material/IconButton'
 import PhotoCameraRoundedIcon from '@mui/icons-material/PhotoCameraRounded'
@@ -18,6 +17,7 @@ import { useAuth } from '../../context/AuthContext'
 import { toastApiError } from '../../utils/apiError'
 import { ALLOWED_IMAGE_ACCEPT, validateImageFile } from '../../utils/imageUpload'
 import { validateFullName, validatePhone } from '../../utils/validators'
+import Loading from '../common/Loading'
 import { BRAND } from '../../config/brand'
 
 interface ProfileFormValues {
@@ -94,19 +94,7 @@ export default function ProfileForm() {
   }
 
   if (isPending) {
-    return (
-      <Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 4 }}>
-          <Skeleton variant="circular" width={72} height={72} />
-          <Box sx={{ flex: 1, maxWidth: 260 }}>
-            <Skeleton width="60%" height={28} />
-            <Skeleton width="85%" />
-          </Box>
-        </Box>
-        <Skeleton variant="rounded" height={56} sx={{ maxWidth: 600, mb: 2.5 }} />
-        <Skeleton variant="rounded" height={56} sx={{ maxWidth: 600 }} />
-      </Box>
-    )
+    return <Loading fullScreen={false} label="Đang tải thông tin tài khoản..." />
   }
 
   if (isError || !user) {

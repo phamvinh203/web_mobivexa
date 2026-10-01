@@ -8,10 +8,10 @@ import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
 import Button from '@mui/material/Button'
 import Divider from '@mui/material/Divider'
-import Skeleton from '@mui/material/Skeleton'
 import CircularProgress from '@mui/material/CircularProgress'
 import IconButton from '@mui/material/IconButton'
 import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded'
+import Loading from '../../components/common/Loading'
 import QueryErrorAlert from '../../components/common/QueryErrorAlert'
 import { getPaymentInfo, getPaymentStatus, paymentKeys } from '../../services/Payment/PaymentService'
 import { orderKeys } from '../../services/Order/OrderService'
@@ -93,13 +93,7 @@ export default function PaymentPage() {
   }, [isPaid, navigate, orderId, queryClient])
 
   if (infoQuery.isPending) {
-    return (
-      <Container sx={{ py: 6, maxWidth: 520 }}>
-        <Skeleton width="60%" height={44} sx={{ mx: 'auto', mb: 3 }} />
-        <Skeleton variant="rounded" height={260} sx={{ mb: 2 }} />
-        <Skeleton variant="rounded" height={180} />
-      </Container>
-    )
+    return <Loading fullScreen={false} label="Đang tải thông tin thanh toán..." />
   }
 
   if (infoQuery.isError || !infoQuery.data) {
