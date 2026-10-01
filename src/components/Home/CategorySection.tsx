@@ -6,6 +6,7 @@ import SectionHeading from './SectionHeading'
 import { useCategories } from '../../hooks/useCategories'
 import { cloudinaryThumb } from '../../services/Product/productHelpers'
 import { BRAND } from '../../config/brand'
+import { categoryPath } from '../../config/routes'
 
 /** Vừa một hàng desktop; muốn xem hết thì đã có menu danh mục ở Header. */
 const MAX_CATEGORIES = 6
@@ -40,7 +41,7 @@ export default function CategorySection() {
           <Box
             key={category.id}
             component={RouterLink}
-            to={`/danh-muc/${category.slug}`}
+            to={categoryPath(category.slug)}
             sx={{
               display: 'flex',
               flexDirection: 'column',

@@ -8,11 +8,13 @@ import AutorenewRoundedIcon from '@mui/icons-material/AutorenewRounded'
 import SupportAgentRoundedIcon from '@mui/icons-material/SupportAgentRounded'
 import { BRAND } from '../../config/brand'
 import { enterAnimation } from '../../config/motion'
+import { FREE_SHIPPING_THRESHOLD, RETURN_DAYS } from '../../config/store'
+import { formatVND } from '../../utils/format'
 
 const ITEMS = [
-  { icon: LocalShippingRoundedIcon, title: 'Miễn phí vận chuyển', subtitle: 'Cho đơn từ 500.000₫' },
+  { icon: LocalShippingRoundedIcon, title: 'Miễn phí vận chuyển', subtitle: `Cho đơn từ ${formatVND(FREE_SHIPPING_THRESHOLD)}` },
   { icon: VerifiedRoundedIcon, title: 'Hàng chính hãng 100%', subtitle: 'Cam kết nguồn gốc rõ ràng' },
-  { icon: AutorenewRoundedIcon, title: 'Đổi trả trong 7 ngày', subtitle: 'Miễn phí đổi trả lỗi NSX' },
+  { icon: AutorenewRoundedIcon, title: `Đổi trả trong ${RETURN_DAYS} ngày`, subtitle: 'Miễn phí đổi trả lỗi NSX' },
   { icon: SupportAgentRoundedIcon, title: 'Hỗ trợ 24/7', subtitle: 'Tư vấn tận tâm mọi lúc' },
 ]
 

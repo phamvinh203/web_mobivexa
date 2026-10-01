@@ -1,3 +1,4 @@
+import { PRODUCT_LIST_PATH } from '../../config/routes'
 import type { Banner, BannerPosition } from './BannerTypes'
 
 /**
@@ -10,7 +11,6 @@ import type { Banner, BannerPosition } from './BannerTypes'
  * '/san-pham' (hoặc để href nullable nghĩa là "không có link") rồi bỏ nhánh này.
  */
 const BE_DEFAULT_HREF = '/products'
-const PRODUCT_LIST_PATH = '/san-pham'
 
 export type BannerLink =
   | { kind: 'internal'; href: string }

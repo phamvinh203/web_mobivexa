@@ -3,8 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import Box from '@mui/material/Box'
 import ProductSection from './ProductSection'
 import BrandFilterRow from './BrandFilterRow'
-import { getProducts, productKeys } from '../../services/Product/ProductService'
-import type { ProductListQuery } from '../../services/Product/ProductTypes'
+import { productListQuery } from '../../services/Product/ProductService'
 
 const PAGE_LIMIT = 12
 
@@ -21,15 +20,12 @@ export default function AllProductsSection() {
 
   // resolveSort() bên BE mặc định là createdAt desc, trùng với "Hàng mới về" ở
   // trên — cho mục này thứ tự A→Z để hai lưới không hiện y hệt nhau.
-  const query: ProductListQuery = {
-    limit: PAGE_LIMIT,
-    sort: 'name_asc',
-    ...(brandSlug && { brand: brandSlug }),
-  }
-
   const { data, isPending, isError, refetch, isPlaceholderData } = useQuery({
-    queryKey: productKeys.list(query),
-    queryFn: () => getProducts(query),
+    ...productListQuery({
+      limit: PAGE_LIMIT,
+      sort: 'name_asc',
+      ...(brandSlug && { brand: brandSlug }),
+    }),
     // Đổi brand thì giữ lưới cũ mờ đi thay vì đập về 12 skeleton
     placeholderData: keepPreviousData,
   })

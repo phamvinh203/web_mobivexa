@@ -16,7 +16,9 @@ import {
 } from '../../services/Product/productHelpers'
 import { formatVND } from '../../utils/format'
 import { BRAND } from '../../config/brand'
+import { RETURN_DAYS } from '../../config/store'
 import { enterAnimation } from '../../config/motion'
+import { productPath } from '../../config/routes'
 
 /** Máy chính rộng tới ~300px, xin Cloudinary bản 2x cho màn retina. */
 const MAIN_THUMB_WIDTH = 600
@@ -86,7 +88,7 @@ function MainPhone({ product }: { product: ProductCardItem }) {
   return (
     <Box
       component={RouterLink}
-      to={`/san-pham/${product.slug}`}
+      to={productPath(product.slug)}
       sx={{
         position: 'absolute',
         top: '50%',
@@ -197,7 +199,7 @@ function OrbitPhone({ product, slot, index }: { product: ProductCardItem; slot: 
   return (
     <Box
       component={RouterLink}
-      to={`/san-pham/${product.slug}`}
+      to={productPath(product.slug)}
       sx={{
         position: 'absolute',
         left: slot.left,
@@ -465,7 +467,7 @@ export default function HeroPhones({ products, isPending }: HeroPhonesProps) {
                 borderLeft: `2px solid ${alpha(BRAND.teal, 0.35)}`,
               }}
             >
-              Máy nguyên seal, bảo hành đầy đủ và đổi trả trong 7 ngày nếu lỗi nhà sản xuất. Giá từng
+              Máy nguyên seal, bảo hành đầy đủ và đổi trả trong {RETURN_DAYS} ngày nếu lỗi nhà sản xuất. Giá từng
               phiên bản dung lượng, màu sắc hiện rõ trước khi đặt.
             </Typography>
 

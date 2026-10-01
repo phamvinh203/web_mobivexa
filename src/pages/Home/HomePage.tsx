@@ -13,7 +13,7 @@ import TagSection from '../../components/Home/TagSection'
 import AllProductsSection from '../../components/Home/AllProductsSection'
 import BlogSection from '../../components/Home/BlogSection'
 import Reveal from '../../components/common/Reveal'
-import { getFeaturedProducts, getProducts, productKeys } from '../../services/Product/ProductService'
+import { getFeaturedProducts, productKeys, productListQuery } from '../../services/Product/ProductService'
 
 const NEWEST_QUERY = { limit: 8, sort: 'newest' } as const
 
@@ -23,10 +23,7 @@ const RAILED_WIDTH = 800
 
 export default function HomePage() {
   const featured = useQuery({ queryKey: productKeys.featured, queryFn: getFeaturedProducts })
-  const newest = useQuery({
-    queryKey: productKeys.list(NEWEST_QUERY),
-    queryFn: () => getProducts(NEWEST_QUERY),
-  })
+  const newest = useQuery(productListQuery(NEWEST_QUERY))
 
   const featuredProducts = featured.data?.products ?? []
   // Hero cần đủ máy xếp quanh vòng: ưu tiên featured, thiếu thì bù bằng hàng mới về

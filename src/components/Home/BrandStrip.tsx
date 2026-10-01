@@ -65,7 +65,9 @@ export default function BrandStrip() {
       resizeObserver.disconnect()
       intersectionObserver.disconnect()
     }
-  }, [])
+    // `frameRef` chỉ được gắn khi đã tải xong và không bật reduce-motion — chạy lại
+    // theo hai cờ đó, không thì lần tải đầu (cache lạnh) effect đã chạy khi chưa có khung.
+  }, [isPending, reduceMotion])
 
   if (!isPending && brands.length === 0) return null
 

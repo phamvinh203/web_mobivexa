@@ -3,9 +3,8 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import Box from '@mui/material/Box'
 import Chip from '@mui/material/Chip'
 import ProductSection from './ProductSection'
-import { getTags, tagKeys } from '../../services/Tag/TagService'
-import { getProducts, productKeys } from '../../services/Product/ProductService'
-import type { ProductListQuery } from '../../services/Product/ProductTypes'
+import { useTags } from '../../hooks/useTags'
+import { productListQuery } from '../../services/Product/ProductService'
 
 const MAX_TABS = 4
 const PAGE_LIMIT = 8
@@ -15,9 +14,9 @@ const PAGE_LIMIT = 8
  * tag đang chọn là state cục bộ, ai muốn link chia sẻ thì bấm "Xem tất cả".
  */
 export default function TagSection() {
-  const tagsQuery = useQuery({ queryKey: tagKeys.list, queryFn: getTags })
+  const { tags: allTags } = useTags()
   // Tag chưa gắn máy nào thì bỏ — bấm vào chỉ ra một lưới rỗng
-  const tags = (tagsQuery.data?.tags ?? [])
+  const tags = allTags
     .filter((tag) => tag._count.productTags > 0)
     .sort((a, b) => b._count.productTags - a._count.productTags)
     .slice(0, MAX_TABS)
@@ -26,10 +25,8 @@ export default function TagSection() {
   // Chưa bấm tab nào thì lấy tag đầu — suy ra lúc render, khỏi setState trong effect khi tags về
   const activeSlug = selected || tags[0]?.slug || ''
 
-  const query: ProductListQuery = { limit: PAGE_LIMIT, tag: activeSlug }
   const products = useQuery({
-    queryKey: productKeys.list(query),
-    queryFn: () => getProducts(query),
+    ...productListQuery({ limit: PAGE_LIMIT, tag: activeSlug }),
     enabled: activeSlug !== '',
     // Đổi tab thì giữ lưới cũ mờ đi thay vì đập về 8 skeleton
     placeholderData: keepPreviousData,
