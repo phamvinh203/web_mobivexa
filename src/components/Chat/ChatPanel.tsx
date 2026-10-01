@@ -13,9 +13,12 @@ import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { useTheme } from '@mui/material/styles'
+import { alpha } from '@mui/material/styles'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import RestartAltRoundedIcon from '@mui/icons-material/RestartAltRounded'
 import SupportAgentRoundedIcon from '@mui/icons-material/SupportAgentRounded'
+import LocalPhoneRoundedIcon from '@mui/icons-material/LocalPhoneRounded'
+import ForumRoundedIcon from '@mui/icons-material/ForumRounded'
 import ChatComposer from './ChatComposer'
 import MessageBubble from './MessageBubble'
 import ChatTypingIndicator from './ChatTypingIndicator'
@@ -100,47 +103,80 @@ export default function ChatPanel({
         boxShadow: { xs: 'none', sm: '0 18px 48px rgba(16,19,22,.22)' },
       }}
     >
+      {/* Header nền ink + glow teal — cùng chất liệu hero/banner của web, thay
+          gradient teal→blue cũ để widget không tự thành "app khác màu". */}
       <Box
         sx={{
+          position: 'relative',
+          overflow: 'hidden',
           display: 'flex',
           alignItems: 'center',
           gap: 1.25,
           px: 2,
           py: 1.5,
           color: '#fff',
-          background: `linear-gradient(135deg, ${BRAND.teal}, ${BRAND.blue})`,
+          bgcolor: BRAND.ink,
         }}
       >
         <Box
+          aria-hidden
           sx={{
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            background: `radial-gradient(60% 130% at 85% 0%, ${alpha(BRAND.teal, 0.3)} 0%, transparent 70%)`,
+          }}
+        />
+
+        <Box
+          sx={{
+            position: 'relative',
             width: 36,
             height: 36,
             borderRadius: '50%',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            bgcolor: 'rgba(255,255,255,.18)',
+            bgcolor: BRAND.teal,
+            color: BRAND.ink,
           }}
         >
           <SupportAgentRoundedIcon />
         </Box>
 
-        <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Box sx={{ position: 'relative', flex: 1, minWidth: 0 }}>
           <Typography sx={{ fontWeight: 700, lineHeight: 1.2 }}>Mobivexa Assistant</Typography>
-          <Typography variant="caption" sx={{ opacity: 0.85 }}>
+          <Typography variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, opacity: 0.85 }}>
+            <Box
+              component="span"
+              aria-hidden
+              sx={{
+                width: 7,
+                height: 7,
+                flexShrink: 0,
+                borderRadius: '50%',
+                bgcolor: BRAND.teal,
+                boxShadow: `0 0 6px ${alpha(BRAND.teal, 0.9)}`,
+              }}
+            />
             Trợ lý mua sắm — tư vấn sản phẩm, giá và ưu đãi
           </Typography>
         </Box>
 
         {entries.length > 0 && (
           <Tooltip title="Bắt đầu cuộc trò chuyện mới">
-            <IconButton size="small" onClick={onNewConversation} aria-label="Bắt đầu cuộc trò chuyện mới" sx={{ color: '#fff' }}>
+            <IconButton
+              size="small"
+              onClick={onNewConversation}
+              aria-label="Bắt đầu cuộc trò chuyện mới"
+              sx={{ position: 'relative', color: '#fff' }}
+            >
               <RestartAltRoundedIcon fontSize="small" />
             </IconButton>
           </Tooltip>
         )}
 
-        <IconButton size="small" onClick={onClose} aria-label="Đóng khung chat" sx={{ color: '#fff' }}>
+        <IconButton size="small" onClick={onClose} aria-label="Đóng khung chat" sx={{ position: 'relative', color: '#fff' }}>
           <CloseRoundedIcon fontSize="small" />
         </IconButton>
       </Box>
@@ -226,18 +262,56 @@ export default function ChatPanel({
       <Dialog open={staffDialogOpen} onClose={() => setStaffDialogOpen(false)} fullWidth maxWidth="xs">
         <DialogTitle>Kết nối nhân viên</DialogTitle>
         <DialogContent dividers>
-          <DialogContentText component="div" sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Box>
-              <Typography variant="subtitle2">Hotline</Typography>
-              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                {STAFF_HOTLINE}
-              </Typography>
+          <DialogContentText component="div" sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+              <Box
+                aria-hidden
+                sx={{
+                  width: 40,
+                  height: 40,
+                  flexShrink: 0,
+                  display: 'grid',
+                  placeItems: 'center',
+                  borderRadius: 2,
+                  bgcolor: alpha(BRAND.teal, 0.1),
+                  color: BRAND.teal,
+                }}
+              >
+                <LocalPhoneRoundedIcon />
+              </Box>
+              <Box>
+                <Typography variant="subtitle2" component="div">
+                  Hotline
+                </Typography>
+                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                  {STAFF_HOTLINE}
+                </Typography>
+              </Box>
             </Box>
-            <Box>
-              <Typography variant="subtitle2">Zalo</Typography>
-              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                {STAFF_ZALO}
-              </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+              <Box
+                aria-hidden
+                sx={{
+                  width: 40,
+                  height: 40,
+                  flexShrink: 0,
+                  display: 'grid',
+                  placeItems: 'center',
+                  borderRadius: 2,
+                  bgcolor: alpha(BRAND.teal, 0.1),
+                  color: BRAND.teal,
+                }}
+              >
+                <ForumRoundedIcon />
+              </Box>
+              <Box>
+                <Typography variant="subtitle2" component="div">
+                  Zalo
+                </Typography>
+                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                  {STAFF_ZALO}
+                </Typography>
+              </Box>
             </Box>
             <Typography variant="caption" sx={{ color: 'text.disabled' }}>
               Giờ làm việc: 8:00 – 21:00 hằng ngày. Số liên hệ thật sẽ được cập nhật khi có thông tin chính thức.

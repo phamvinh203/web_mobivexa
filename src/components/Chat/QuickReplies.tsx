@@ -1,5 +1,6 @@
 import Box from '@mui/material/Box'
 import Chip from '@mui/material/Chip'
+import { alpha } from '@mui/material/styles'
 import { BRAND } from '../../config/brand'
 
 /** 5 chip mở màn — ghim cứng theo docs/chatbot-plan.md mục 3. */
@@ -31,7 +32,8 @@ export default function QuickReplies({ onPick }: QuickRepliesProps) {
             height: 'auto',
             py: 0.5,
             '& .MuiChip-label': { whiteSpace: 'normal', fontSize: 12.5 },
-            '&:hover': { borderColor: BRAND.teal, color: BRAND.teal },
+            transition: 'border-color .15s, background-color .15s',
+            '&:hover': { borderColor: BRAND.teal, bgcolor: alpha(BRAND.teal, 0.08) },
           }}
         />
       ))}

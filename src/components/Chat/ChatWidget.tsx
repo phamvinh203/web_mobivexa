@@ -119,7 +119,7 @@ export default function ChatWidget() {
             color="error"
             variant="dot"
             invisible={!hasUnread || isOpen}
-            // Chấm chưa đọc phải nổi trên nền gradient của FAB.
+            // Chấm chưa đọc phải nổi trên nền teal của FAB.
             sx={{ '& .MuiBadge-badge': { top: 6, right: 6, boxShadow: '0 0 0 2px #fff' } }}
           >
             <Fab
@@ -128,9 +128,10 @@ export default function ChatWidget() {
               aria-label={isOpen ? 'Đóng khung chat' : 'Mở khung chat với trợ lý'}
               aria-expanded={isOpen}
               sx={{
-                background: `linear-gradient(135deg, ${BRAND.teal}, ${BRAND.blue})`,
+                bgcolor: BRAND.teal,
+                color: BRAND.ink,
                 boxShadow: '0 8px 24px rgba(0,191,166,.38)',
-                '&:hover': { background: `linear-gradient(135deg, ${BRAND.tealHover}, ${BRAND.blue})` },
+                '&:hover': { bgcolor: BRAND.tealHover },
                 // Vòng sóng nhẹ để khách nhận ra có trợ lý — tắt khi khung mở
                 // (đã thấy rồi) hoặc hệ điều hành xin giảm chuyển động.
                 '&::after':
