@@ -1,4 +1,4 @@
-import { useLocation } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
 import Box from '@mui/material/Box'
 import Fab from '@mui/material/Fab'
 import Grow from '@mui/material/Grow'
@@ -8,10 +8,12 @@ import Badge from '@mui/material/Badge'
 import { useTheme } from '@mui/material/styles'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import SupportAgentRoundedIcon from '@mui/icons-material/SupportAgentRounded'
-import ChatPanel from './ChatPanel'
 import { useChat } from '../../hooks/useChat'
-import { COMPARE_PATH, useCompare } from '../../context/CompareContext'
+import { useCompareBarVisible } from '../../hooks/useCompareBarVisible'
 import { BRAND } from '../../config/brand'
+
+// Khung chat kéo theo DOMPurify (~11KB gzip) mà chỉ cần khi khách bấm mở — tách khỏi bundle chính
+const ChatPanel = lazy(() => import('./ChatPanel'))
 
 /**
  * Chiều cao CompareBar đo được trên desktop: py 1.5 (24) + thumbnail 44 + viền = 69.
@@ -48,20 +50,20 @@ export default function ChatWidget() {
     retry,
     startNewConversation,
   } = useChat()
-  const { items } = useCompare()
-  const { pathname } = useLocation()
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'))
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  // MOBILE đang mở: khung phủ kín màn hình, thay cho "góc phải dưới"
+  const isFullscreen = isOpen && isMobile
 
   /**
    * Nhường chỗ cho khay so sánh, nếu không nút chat nằm đúng dưới lớp khay.
    *
-   * Điều kiện chép theo CompareBar. Sai lệch duy nhất: trên trang đăng nhập
+   * Dùng chung điều kiện với CompareBar. Sai lệch duy nhất: trên trang đăng nhập
    * (ngoài Layout nên không có khay) mà khách đang so sánh dở thì nút bị đẩy lên
    * cao thừa — góc phải dưới ở đó trống trơn nên không ảnh hưởng gì.
    */
-  const compareBarVisible = items.length > 0 && pathname !== COMPARE_PATH
+  const compareBarVisible = useCompareBarVisible()
   const bottom = compareBarVisible ? COMPARE_BAR_OFFSET + EDGE_GAP : EDGE_GAP
 
   if (isChatbotDisabled) return null
@@ -69,7 +71,7 @@ export default function ChatWidget() {
   return (
     <Box
       sx={
-        isOpen && isMobile
+        isFullscreen
           ? {
               // MOBILE: khung chat phủ kín màn hình (hợp đồng FE mục 3) — không
               // còn là "góc phải dưới" mà là cả viewport, trên mọi nội dung trang.
@@ -93,23 +95,25 @@ export default function ChatWidget() {
       }
     >
       <Grow in={isOpen} style={{ transformOrigin: 'bottom right' }} unmountOnExit>
-        <Box sx={isOpen && isMobile ? { width: '100%', height: '100%' } : undefined}>
-          <ChatPanel
-            entries={entries}
-            isSending={isSending}
-            rateLimitSeconds={rateLimitSeconds}
-            isSessionEnded={isSessionEnded}
-            onSend={send}
-            onRetry={retry}
-            onClose={close}
-            onNewConversation={startNewConversation}
-          />
+        <Box sx={isFullscreen ? { width: '100%', height: '100%' } : undefined}>
+          <Suspense fallback={null}>
+            <ChatPanel
+              entries={entries}
+              isSending={isSending}
+              rateLimitSeconds={rateLimitSeconds}
+              isSessionEnded={isSessionEnded}
+              onSend={send}
+              onRetry={retry}
+              onClose={close}
+              onNewConversation={startNewConversation}
+            />
+          </Suspense>
         </Box>
       </Grow>
 
       {/* Mobile đang mở panel phủ kín màn hình thì ẩn FAB — nó đè lên nút Gửi.
           Desktop giữ FAB làm nút đóng nhanh (icon X) như mọi widget chat quen thuộc. */}
-      {!(isOpen && isMobile) && (
+      {!isFullscreen && (
         <Tooltip title={isOpen ? 'Thu gọn' : 'Chat với trợ lý'} placement="left">
           <Badge
             color="error"

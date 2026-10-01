@@ -27,12 +27,15 @@ export default function ChatComposer({ isSending, disabled = false, notice, onSe
 
   const canSend = draft.trim() !== '' && !isSending && !disabled
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
+  const sendDraft = () => {
     if (!canSend) return
-
     onSend(draft)
     setDraft('')
+  }
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    sendDraft()
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -42,10 +45,7 @@ export default function ChatComposer({ isSending, disabled = false, notice, onSe
     if (event.nativeEvent.isComposing) return
 
     event.preventDefault()
-    if (canSend) {
-      onSend(draft)
-      setDraft('')
-    }
+    sendDraft()
   }
 
   const remaining = MAX_CHAT_MESSAGE - draft.length

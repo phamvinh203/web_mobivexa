@@ -1,16 +1,19 @@
 import { useState } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import CircularProgress from '@mui/material/CircularProgress'
 import Typography from '@mui/material/Typography'
 import AddShoppingCartRoundedIcon from '@mui/icons-material/AddShoppingCartRounded'
 import { useAddToCart } from '../../hooks/useCart'
-import { getProductBySlug } from '../../services/Product/ProductService'
+import { productDetailQuery } from '../../services/Product/ProductService'
+import { getCheapestVariant } from '../../services/Product/productHelpers'
 import type { ChatStreamProduct } from '../../services/chat.api'
 import ProductThumb from '../common/ProductThumb'
 import { formatVND } from '../../utils/format'
 import { BRAND } from '../../config/brand'
+import { productPath } from '../../config/routes'
 
 interface ProductCardMiniProps {
   product: ChatStreamProduct
@@ -22,8 +25,8 @@ interface ProductCardMiniProps {
  * Card sản phẩm nhúng ngay trong bubble bot.
  *
  * "Thêm vào giỏ" cần variantId mà event `products` của hợp đồng SSE KHÔNG mang
- * (chỉ có id sản phẩm), nên quy trình là: lấy chi tiết theo slug (axiosInstance
- * có sẵn cache của TanStack ở trang chi tiết, gọi trực tiếp ở đây cho gọn) rồi
+ * (chỉ có id sản phẩm), nên quy trình là: lấy chi tiết theo slug (qua cache TanStack
+ * nên dùng lại luôn nếu trang chi tiết/so sánh đã tải) rồi
  * chọn phiên bản RẺ NHẤT còn hàng để addCartItem — đúng tinh thần bot luôn tư
  * vấn giá tốt nhất. Không tra được variant (404, hết hàng...) thì đẩy khách sang
  * trang chi tiết để tự chọn, không để nút thành nút chết.
@@ -33,6 +36,7 @@ interface ProductCardMiniProps {
  */
 export default function ProductCardMini({ product, onOpenProduct }: ProductCardMiniProps) {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { addToCart } = useAddToCart()
   const [isAdding, setIsAdding] = useState(false)
 
@@ -45,24 +49,23 @@ export default function ProductCardMini({ product, onOpenProduct }: ProductCardM
     setIsAdding(true)
 
     try {
-      const { product: detail } = await getProductBySlug(product.slug)
-      const buyable = detail.variants.filter((variant) => variant.isActive && variant.stock > 0)
+      const { product: detail } = await queryClient.fetchQuery(productDetailQuery(product.slug))
+      const cheapest = getCheapestVariant(detail.variants.filter((variant) => variant.isActive && variant.stock > 0))
 
-      if (buyable.length === 0) {
+      if (!cheapest) {
         // Không còn bản nào bán trực tiếp được — trang chi tiết vẫn có mô tả để khách quyết.
         onOpenProduct()
-        navigate(`/san-pham/${product.slug}`)
+        navigate(productPath(product.slug))
         return
       }
 
-      const cheapest = buyable.reduce((a, b) => (Number(a.salePrice) <= Number(b.salePrice) ? a : b))
       // false = guest đã được đưa sang /login hoặc đã có toast lỗi — cả hai trường
       // hợp đã được xử lý thông báo, không điều hướng thêm.
       await addToCart(cheapest.id, 1)
     } catch {
       // Lỗi mạng / 404 khi tra chi tiết: đưa sang trang chi tiết là hướng thoát an toàn.
       onOpenProduct()
-      navigate(`/san-pham/${product.slug}`)
+      navigate(productPath(product.slug))
     } finally {
       setIsAdding(false)
     }
@@ -82,7 +85,7 @@ export default function ProductCardMini({ product, onOpenProduct }: ProductCardM
     >
       <Box
         component={RouterLink}
-        to={`/san-pham/${product.slug}`}
+        to={productPath(product.slug)}
         onClick={onOpenProduct}
         sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, textDecoration: 'none', color: 'inherit' }}
       >
@@ -127,7 +130,7 @@ export default function ProductCardMini({ product, onOpenProduct }: ProductCardM
           size="small"
           variant="outlined"
           component={RouterLink}
-          to={`/san-pham/${product.slug}`}
+          to={productPath(product.slug)}
           onClick={onOpenProduct}
           fullWidth
           sx={{ py: 0.5, px: 1, minHeight: 0, borderColor: 'divider', color: 'text.secondary' }}

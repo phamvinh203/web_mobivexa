@@ -31,7 +31,7 @@ const MAX_STORED_MESSAGES = 100
 
 function parse(raw: string): StoredChatState | null {
   try {
-    const parsed: unknown = JSON.parse(raw) as StoredChatState
+    const parsed: unknown = JSON.parse(raw)
     if (typeof parsed !== 'object' || parsed === null) return null
 
     const { sessionId, ownerId, messages } = parsed as Partial<StoredChatState>
@@ -69,22 +69,10 @@ export function readChatState(currentUserId: string | null): { sessionId: string
   }
   if (!raw) return null
 
+  // Hỏng, hoặc là của tài khoản khác → xoá luôn, không để lần sau đọc lại
   const stored = parse(raw)
-  if (!stored) {
-    try {
-      localStorage.removeItem(CHAT_STORAGE_KEY)
-    } catch {
-      // bỏ qua — không xoá được cũng không chặn chat
-    }
-    return null
-  }
-
-  if (stored.ownerId !== null && stored.ownerId !== currentUserId) {
-    try {
-      localStorage.removeItem(CHAT_STORAGE_KEY)
-    } catch {
-      // bỏ qua
-    }
+  if (!stored || (stored.ownerId !== null && stored.ownerId !== currentUserId)) {
+    clearChatState()
     return null
   }
 
@@ -113,6 +101,6 @@ export function clearChatState(): void {
   try {
     localStorage.removeItem(CHAT_STORAGE_KEY)
   } catch {
-    // bỏ qua
+    // Không xoá được cũng không chặn chat
   }
 }

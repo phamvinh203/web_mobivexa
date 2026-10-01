@@ -5,7 +5,7 @@
  * ReadableStream của response một cách tiện dụng để đọc từng chunk, mà chat cần
  * render chữ DẦN theo từng delta. Nên luồng này tự lo ba việc mà interceptor của
  * axiosInstance vốn làm:
- *   1. base URL      — cùng biến VITE_API_URL, không hardcode nơi khác.
+ *   1. base URL      — API_BASE_URL dùng chung với axiosInstance, không hardcode nơi khác.
  *   2. Authorization — getAccessToken() có thì gắn Bearer (optional auth ở BE:
  *                      guest vẫn chat được, có token thì phiên gắn về tài khoản).
  *   3. lỗi HTTP      — ném ChatStreamError kèm status để useChat phân 400/429/503.
@@ -17,10 +17,8 @@
  *   event: done     → data: {"messageId":"...","sessionId":"..."}
  *   event: error    → data: {"code":"...","message":"..."}
  */
+import { API_BASE_URL } from '../config/axiosInstance'
 import { getAccessToken } from '../utils/auth'
-
-/** Giống cách axiosInstance suy ra baseURL — đổi env chỉ phải sửa một quy ước. */
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 
 /** Sản phẩm rút gọn trong event `products`. Giá nhận cả number lẫn string (Decimal của Prisma). */
 export interface ChatStreamProduct {
@@ -41,23 +39,19 @@ export type ChatStreamEvent =
   | { type: 'done'; messageId: string; sessionId: string }
   | { type: 'error'; code: string; message: string }
 
-export type ChatStreamEventType = ChatStreamEvent['type']
-
 /** Lỗi HTTP trước khi stream kịp chạy (400/429/503...), hoặc JSON `data` sai kiểu. */
 export class ChatStreamError extends Error {
   /** undefined khi lỗi ở tầng mạng/fetch — khác với 4xx/5xx có body. */
   status?: number
-  code?: string
 
-  constructor(message: string, status?: number, code?: string) {
+  constructor(message: string, status?: number) {
     super(message)
     this.name = 'ChatStreamError'
     this.status = status
-    this.code = code
   }
 }
 
-export interface SendMessageStreamArgs {
+interface SendMessageStreamArgs {
   /** undefined ở lượt đầu — BE tự tạo phiên và trả về qua event `session`. */
   sessionId?: string
   message: string
@@ -142,7 +136,7 @@ export async function sendMessageStream({ sessionId, message, signal, onEvent }:
 
   let response: Response
   try {
-    response = await fetch(`${API_BASE}/chat`, {
+    response = await fetch(`${API_BASE_URL}/chat`, {
       method: 'POST',
       headers,
       signal,

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
@@ -45,8 +45,11 @@ interface MessageBubbleProps {
  * Bot: text stream dần qua renderChatMarkdown (bold/bullet/link, đã qua
  * DOMPurify); còn đang stream thì chèn con trỏ nhấp nháy ở cuối. Lỗi thì hiện
  * khối riêng màu đỏ kèm nút "Thử lại" — gửi lại đúng câu vừa hỏng.
+ *
+ * `memo`: mỗi delta chỉ bong bóng đang stream đổi `entry`, các bong bóng cũ (kèm
+ * card sản phẩm) không cần render lại.
  */
-export default function MessageBubble({ entry, onRetry, onOpenProduct }: MessageBubbleProps) {
+export default memo(function MessageBubble({ entry, onRetry, onOpenProduct }: MessageBubbleProps) {
   const isUser = entry.role === 'USER'
   const html = useMemo(
     () => (entry.isError ? '' : renderChatMarkdown(entry.content)),
@@ -151,4 +154,4 @@ export default function MessageBubble({ entry, onRetry, onOpenProduct }: Message
       </Box>
     </Box>
   )
-}
+})

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Dialog from '@mui/material/Dialog'
@@ -66,9 +66,9 @@ export default function ChatPanel({
   }, [entries, isSending, rateLimitSeconds])
 
   /** Trên mobile khung chat phủ kín màn hình, mở sản phẩm mà không đóng thì khách không thấy gì. */
-  const handleOpenProduct = () => {
+  const handleOpenProduct = useCallback(() => {
     if (isMobile) onClose()
-  }
+  }, [isMobile, onClose])
 
   const isEmpty = entries.length === 0 && !isSending
   // Delta đổ về rồi thì bubble đang stream tự hiện; chỉ hiện 3 chấm khi bot

@@ -49,7 +49,7 @@ function toStoredMessages(entries: ChatEntry[]): StoredChatMessage[] {
     }))
 }
 
-export interface UseChatResult {
+interface UseChatResult {
   isOpen: boolean
   open: () => void
   close: () => void
@@ -94,15 +94,14 @@ export function useChat(): UseChatResult {
       ...(message.products ? { products: message.products } : {}),
     })),
   )
-  const [sessionId, setSessionId] = useState<string | null>(initialState?.sessionId ?? null)
   /** Số giây còn lại của hình phạt 429; 0 = chat bình thường. */
   const [rateLimitSeconds, setRateLimitSeconds] = useState(0)
   const [isChatbotDisabled, setIsChatbotDisabled] = useState(false)
   const [isSessionEnded, setIsSessionEnded] = useState(false)
   const [hasUnread, setHasUnread] = useState(false)
 
-  /** Bản sao của sessionId để callback stream không đóng băng giá trị cũ. */
-  const sessionIdRef = useRef(sessionId)
+  /** Ref chứ không phải state: không UI nào hiển thị sessionId, và callback stream cần giá trị mới nhất. */
+  const sessionIdRef = useRef(initialState?.sessionId ?? null)
   const isOpenRef = useRef(isOpen)
   const abortRef = useRef<AbortController | null>(null)
   /** Câu gần nhất đã gửi — nút "Thử lại" không bắt khách gõ lại. */
@@ -118,7 +117,6 @@ export function useChat(): UseChatResult {
     abortRef.current = null
     clearChatState()
     sessionIdRef.current = null
-    setSessionId(null)
     setEntries([])
     setIsSessionEnded(false)
     setIsSending(false)
@@ -178,7 +176,6 @@ export function useChat(): UseChatResult {
   const handleSessionError = useCallback((botEntryId: string) => {
     abortRef.current = null
     sessionIdRef.current = null
-    setSessionId(null)
     clearChatState()
     setIsSessionEnded(true)
     setIsSending(false)
@@ -205,26 +202,26 @@ export function useChat(): UseChatResult {
         setEntries((current) => current.map((entry) => (entry.id === botEntryId ? patch(entry) : entry)))
       }
 
+      // Khung đang đóng mà bot trả lời → chấm chưa đọc trên nút tròn.
+      const markUnreadIfClosed = () => {
+        if (!isOpenRef.current) setHasUnread(true)
+      }
+
       const applyEvent = (event: ChatStreamEvent) => {
         switch (event.type) {
           case 'session':
             sessionIdRef.current = event.sessionId
-            setSessionId(event.sessionId)
             break
           case 'delta':
             patchBot((entry) => ({ ...entry, content: entry.content + event.text }))
-            // Khung đang đóng mà bot trả lời → chấm chưa đọc trên nút tròn.
-            if (!isOpenRef.current) setHasUnread(true)
+            markUnreadIfClosed()
             break
           case 'products':
             patchBot((entry) => ({ ...entry, products: event.items }))
-            if (!isOpenRef.current) setHasUnread(true)
+            markUnreadIfClosed()
             break
           case 'done':
-            if (event.sessionId) {
-              sessionIdRef.current = event.sessionId
-              setSessionId(event.sessionId)
-            }
+            if (event.sessionId) sessionIdRef.current = event.sessionId
             patchBot((entry) => ({ ...entry, isStreaming: false }))
             setIsSending(false)
             abortRef.current = null
@@ -285,7 +282,7 @@ export function useChat(): UseChatResult {
       const message = raw.trim()
       // Chặn gửi khi đang chờ/trong hạn mức/bản lỗi phiên: lượt chồng lượt chỉ
       // tạo thêm bubble lỗi và mất thêm một suất rate limit.
-      if (message === '' || isSending || rateLimitSeconds > 0 || isSessionEnded || isChatbotDisabled) return
+      if (message === '' || isSending || isRateLimited || isSessionEnded || isChatbotDisabled) return
 
       lastSentRef.current = message
       const botEntryId = nextEntryId()
@@ -297,12 +294,12 @@ export function useChat(): UseChatResult {
       ])
       runStream(message, botEntryId)
     },
-    [isSending, rateLimitSeconds, isSessionEnded, isChatbotDisabled, runStream],
+    [isSending, isRateLimited, isSessionEnded, isChatbotDisabled, runStream],
   )
 
   const retry = useCallback(() => {
     const message = lastSentRef.current
-    if (!message || isSending || rateLimitSeconds > 0 || isSessionEnded) return
+    if (!message || isSending || isRateLimited || isSessionEnded) return
 
     // Câu hỏi của khách vẫn còn, chỉ bỏ bubble lỗi rồi gửi lại — không thêm bản sao.
     const botEntryId = nextEntryId()
@@ -311,7 +308,7 @@ export function useChat(): UseChatResult {
       { id: botEntryId, role: 'MODEL', content: '', isStreaming: true },
     ])
     runStream(message, botEntryId)
-  }, [isSending, rateLimitSeconds, isSessionEnded, runStream])
+  }, [isSending, isRateLimited, isSessionEnded, runStream])
 
   const open = useCallback(() => {
     setIsOpen(true)
