@@ -46,7 +46,7 @@ export default function AccountLayout({ title, description, children }: AccountL
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 2 }}>
                 <Avatar
                   src={user.avatarUrl ?? undefined}
-                  sx={{ width: 44, height: 44, bgcolor: BRAND.teal, fontWeight: 700 }}
+                  sx={{ width: 44, height: 44, bgcolor: BRAND.teal, color: BRAND.ink, fontWeight: 700 }}
                 >
                   {user.fullName.charAt(0)}
                 </Avatar>

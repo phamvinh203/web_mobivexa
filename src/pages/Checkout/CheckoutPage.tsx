@@ -183,7 +183,7 @@ export default function CheckoutPage() {
                             <Typography sx={{ fontWeight: 700 }}>{address.fullName}</Typography>
                             <Typography sx={{ color: 'text.secondary' }}>· {address.phone}</Typography>
                             {address.isDefault && (
-                              <Chip label="Mặc định" size="small" sx={{ bgcolor: BRAND.teal, color: '#fff', fontWeight: 700 }} />
+                              <Chip label="Mặc định" size="small" sx={{ bgcolor: BRAND.teal, color: BRAND.ink, fontWeight: 700 }} />
                             )}
                           </Box>
                           <Typography variant="body2" sx={{ color: 'text.secondary' }}>

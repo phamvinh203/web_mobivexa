@@ -15,3 +15,23 @@
   --brand-line-soft: rgba(16, 19, 22, 0.08);
   --brand-grid-line: rgba(16, 19, 22, 0.04);
 }
+
+/* Keyframes cho enterAnimation() ở src/config/motion.ts. Chỉ khai `from`: điểm
+   cuối là style thật của phần tử, nên lớp ánh sáng giữ được độ mờ riêng. */
+@keyframes mv-fade-up {
+  from { opacity: 0; transform: translateY(24px); }
+}
+@keyframes mv-rise-in {
+  from { opacity: 0; transform: translateY(60px); }
+}
+@keyframes mv-glow-in {
+  from { opacity: 0; transform: scale(0.4); }
+}
+/* Vòng quỹ đạo nét đứt quanh máy chính ở hero — chạy liên tục, không phải enterAnimation */
+@keyframes mv-orbit {
+  to { transform: rotate(360deg); }
+}
+/* Máy quanh vòng ở hero nhấp nhô nhẹ */
+@keyframes mv-float {
+  50% { transform: translateY(-6px); }
+}

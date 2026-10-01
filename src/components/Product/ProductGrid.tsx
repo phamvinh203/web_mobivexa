@@ -69,8 +69,9 @@ export default function ProductGrid({
     )
   }
 
+  // data-stagger chỉ có tác dụng khi nằm trong <Reveal>, trang khác không đổi
   return (
-    <Box sx={GRID_SX}>
+    <Box sx={GRID_SX} data-stagger>
       {products.map((product) => (
         <ProductCard key={product.id} product={product} />
       ))}

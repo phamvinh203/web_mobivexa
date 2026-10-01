@@ -37,6 +37,7 @@ export default function AllProductsSection() {
   return (
     <Box sx={{ opacity: isPlaceholderData ? 0.6 : 1, transition: 'opacity .2s' }}>
       <ProductSection
+        eyebrow="Tất cả"
         title="Tất cả sản phẩm"
         subtitle="Lọc nhanh theo thương hiệu"
         products={data?.products ?? []}

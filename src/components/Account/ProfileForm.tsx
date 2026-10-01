@@ -130,7 +130,7 @@ export default function ProfileForm() {
         <Box sx={{ position: 'relative' }}>
           <Avatar
             src={user.avatarUrl ?? undefined}
-            sx={{ width: 72, height: 72, bgcolor: BRAND.teal, fontSize: 28, fontWeight: 700 }}
+            sx={{ width: 72, height: 72, bgcolor: BRAND.teal, color: BRAND.ink, fontSize: 28, fontWeight: 700 }}
           >
             {user.fullName.charAt(0)}
           </Avatar>

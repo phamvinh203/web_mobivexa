@@ -3,6 +3,7 @@ import Box from '@mui/material/Box'
 import Skeleton from '@mui/material/Skeleton'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import BrandPill, { PILL_WIDTH, PILL_HEIGHT } from './BrandPill'
+import SectionHeading from './SectionHeading'
 import ScrollRow from '../common/ScrollRow'
 import { useBrands } from '../../hooks/useBrands'
 import type { Brand } from '../../services/Brand/BrandTypes'
@@ -68,29 +69,38 @@ export default function BrandStrip() {
 
   if (!isPending && brands.length === 0) return null
 
+  // Tiêu đề nằm trong component để ẩn cùng dải khi không có hãng nào
+  const heading = <SectionHeading eyebrow="Thương hiệu" title="Hãng bạn tin dùng" />
+
   if (isPending) {
     return (
-      <Box sx={{ display: 'flex', gap: `${GAP_PX}px`, overflow: 'hidden' }}>
-        {Array.from({ length: 8 }, (_, i) => (
-          <Skeleton
-            key={i}
-            variant="rounded"
-            width={PILL_WIDTH}
-            height={PILL_HEIGHT}
-            sx={{ borderRadius: 3, flexShrink: 0 }}
-          />
-        ))}
-      </Box>
+      <>
+        {heading}
+        <Box sx={{ display: 'flex', gap: `${GAP_PX}px`, overflow: 'hidden' }}>
+          {Array.from({ length: 8 }, (_, i) => (
+            <Skeleton
+              key={i}
+              variant="rounded"
+              width={PILL_WIDTH}
+              height={PILL_HEIGHT}
+              sx={{ borderRadius: 3, flexShrink: 0 }}
+            />
+          ))}
+        </Box>
+      </>
     )
   }
 
   if (reduceMotion) {
     return (
-      <ScrollRow gap={2} prevLabel="Xem thương hiệu trước" nextLabel="Xem thương hiệu tiếp theo">
-        {brands.map((brand) => (
-          <BrandPill key={brand.id} brand={brand} />
-        ))}
-      </ScrollRow>
+      <>
+        {heading}
+        <ScrollRow gap={2} prevLabel="Xem thương hiệu trước" nextLabel="Xem thương hiệu tiếp theo">
+          {brands.map((brand) => (
+            <BrandPill key={brand.id} brand={brand} />
+          ))}
+        </ScrollRow>
+      </>
     )
   }
 
@@ -101,37 +111,40 @@ export default function BrandStrip() {
   const duration = Math.max(MIN_DURATION, brands.length * SECONDS_PER_BRAND)
 
   return (
-    <Box
-      ref={frameRef}
-      sx={{
-        overflowX: 'hidden',
-        // Mờ dần hai mép để logo trôi vào/ra chứ không bị cắt cụt
-        maskImage: 'linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent)',
-        WebkitMaskImage:
-          'linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent)',
-        // Rê chuột hoặc tab tới thì dừng để còn bấm được
-        '&:hover .brand-marquee, &:focus-within .brand-marquee': { animationPlayState: 'paused' },
-        // Chừa chỗ cho viền + đổ bóng lúc hover, không thì bị overflow cắt mất
-        py: 1,
-      }}
-    >
+    <>
+      {heading}
       <Box
-        className="brand-marquee"
+        ref={frameRef}
         sx={{
-          display: 'flex',
-          width: 'max-content',
-          '@keyframes brandMarquee': {
-            from: { transform: 'translateX(0)' },
-            to: { transform: `translateX(-${100 / copies}%)` },
-          },
-          animation: `brandMarquee ${duration}s linear infinite`,
-          animationPlayState: onScreen ? 'running' : 'paused',
+          overflowX: 'hidden',
+          // Mờ dần hai mép để logo trôi vào/ra chứ không bị cắt cụt
+          maskImage: 'linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent)',
+          WebkitMaskImage:
+            'linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent)',
+          // Rê chuột hoặc tab tới thì dừng để còn bấm được
+          '&:hover .brand-marquee, &:focus-within .brand-marquee': { animationPlayState: 'paused' },
+          // Chừa chỗ cho viền + đổ bóng lúc hover, không thì bị overflow cắt mất
+          py: 1,
         }}
       >
-        {Array.from({ length: copies }, (_, i) => (
-          <BrandRow key={i} brands={brands} decorative={i > 0} />
-        ))}
+        <Box
+          className="brand-marquee"
+          sx={{
+            display: 'flex',
+            width: 'max-content',
+            '@keyframes brandMarquee': {
+              from: { transform: 'translateX(0)' },
+              to: { transform: `translateX(-${100 / copies}%)` },
+            },
+            animation: `brandMarquee ${duration}s linear infinite`,
+            animationPlayState: onScreen ? 'running' : 'paused',
+          }}
+        >
+          {Array.from({ length: copies }, (_, i) => (
+            <BrandRow key={i} brands={brands} decorative={i > 0} />
+          ))}
+        </Box>
       </Box>
-    </Box>
+    </>
   )
 }

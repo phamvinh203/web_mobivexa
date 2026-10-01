@@ -253,7 +253,7 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
         <Box sx={{ flex: 1 }}>
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 1 }}>
             {product.isFeatured && (
-              <Chip size="small" label="Nổi bật" sx={{ fontWeight: 700, bgcolor: BRAND.teal, color: '#fff' }} />
+              <Chip size="small" label="Nổi bật" sx={{ fontWeight: 700, bgcolor: BRAND.teal, color: BRAND.ink }} />
             )}
             {product.productTags.map(({ tag }) => (
               <Chip key={tag.id} size="small" label={tag.name} variant="outlined" sx={{ fontWeight: 600 }} />
