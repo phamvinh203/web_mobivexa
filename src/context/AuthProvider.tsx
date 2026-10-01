@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { setSessionExpiredHandler } from '../config/axiosInstance'
@@ -42,9 +42,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // khi refetch xong. Dọn ở ĐÂY vì mọi lối đổi phiên — signIn, signOut, hết
   // hạn phiên, đồng bộ từ tab khác — đều đi qua setUser; đặt ở signOut thì ba
   // lối còn lại vẫn hở, mà chống ở từng hook thì hook sau lại phải nhớ.
+  //
+  // Phải là LAYOUT effect: effect thường của cha chạy SAU effect của con, tức là
+  // sau khi trang đích đã subscribe và bắt đầu fetch — `clear()` lúc đó huỷ các
+  // request vừa bắn và buộc nạp lại lần nữa. Layout effect chạy trước mọi effect thường.
   const userId = user?.id ?? null
   const previousUserId = useRef(userId)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (previousUserId.current === userId) return
     previousUserId.current = userId
     queryClient.clear()

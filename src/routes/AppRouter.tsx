@@ -42,7 +42,7 @@ export default function AppRouter() {
   return (
     <>
       <ScrollToTop />
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<Loading fullScreen />}>
         <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<HomePage />} />

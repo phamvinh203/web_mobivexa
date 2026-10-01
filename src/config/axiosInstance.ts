@@ -2,9 +2,9 @@ import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { clearAuthSession, getAccessToken, getRefreshToken, setTokens } from '../utils/auth'
 import type { RefreshPayload, RefreshResponse } from '../services/Auth/AuthTypes'
 
-const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 
-const axiosInstance = axios.create({ baseURL })
+const axiosInstance = axios.create({ baseURL: API_BASE_URL })
 
 axiosInstance.interceptors.request.use((config) => {
   const token = getAccessToken()
@@ -43,7 +43,7 @@ async function refreshAccessToken(): Promise<string> {
   }
 
   const payload: RefreshPayload = { refreshToken }
-  const { data } = await axios.post<RefreshResponse>(`${baseURL}/auth/refresh`, payload)
+  const { data } = await axios.post<RefreshResponse>(`${API_BASE_URL}/auth/refresh`, payload)
   setTokens(data)
   return data.accessToken
 }

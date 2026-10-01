@@ -5,13 +5,14 @@ import { BRAND } from '../../config/brand'
 
 interface LoadingProps {
   label?: string
+  /** Phủ cả màn hình trên nền sáng (chuyển route); mặc định chỉ chiếm một khối trong trang. */
   fullScreen?: boolean
   /** Ghi đè chiều cao tối thiểu. Mặc định 100vh khi fullScreen và 40vh khi không —
    *  cả hai đều quá cao để nhét vào một dialog, nên chỗ đó truyền số nhỏ hơn. */
   minHeight?: number | string
 }
 
-export default function Loading({ label = 'Đang tải...', fullScreen = true, minHeight }: LoadingProps) {
+export default function Loading({ label = 'Đang tải...', fullScreen = false, minHeight }: LoadingProps) {
   return (
     <Box
       sx={{
