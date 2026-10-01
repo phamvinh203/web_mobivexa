@@ -110,7 +110,12 @@ export default function ChatWidget() {
               onClose={close}
               onNewConversation={startNewConversation}
               staffOpen={staffOpen}
-              onStaffOpenChange={setStaffOpen}
+              onStaffOpenChange={(open) => {
+                setStaffOpen(open)
+                // Mở khung hỗ trợ = khách đã thấy tin → khấu trừ chấm ngay trong handler
+                // (clear trong effect sẽ vi phạm lint set-state-in-effect).
+                if (open) support.markStaffSeen()
+              }}
               support={support}
             />
           </Suspense>

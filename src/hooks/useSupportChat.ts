@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import axios from 'axios'
+import { useAuth } from '../context/AuthContext'
 import {
   createSupportTicket,
   extractSupportErrorMessage,
@@ -7,7 +8,6 @@ import {
   sendSupportTicketMessage,
   type SupportTicketDto,
 } from '../services/support.api'
-import { getStoredUser } from '../utils/auth'
 
 /**
  * Live chat "Kết nối nhân viên" — state kéo dài cả khi khung widget đóng, nên
@@ -48,8 +48,10 @@ function writeStored(stored: StoredSupportTicket): void {
 }
 
 export interface SupportChatController {
-  /** Phiên hiện tại (null = chưa có/đã kết thúc và khách bấm tạo mới). */
+  /** Phiên hiện tại (null = chưa có/đang khôi phục thất bại tạm thời/đã bấm tạo mới). */
   ticket: SupportTicketDto | null
+  /** Đang tải lại phiên từ storage — UI hiện spinner thay vì form tạo mới (tránh tạo trùng ăn 409). */
+  isRestoring: boolean
   /** Chấm chưa đọc: staff nhắn khi khung hỗ trợ đang đóng. */
   hasUnread: boolean
   isCreating: boolean
@@ -60,9 +62,13 @@ export interface SupportChatController {
   send: (content: string) => Promise<boolean>
   /** Xoá phiên khỏi máy khách (chỉ sau khi BE đã CLOSED — BE mới có quyền đóng thật). */
   startNew: () => void
+  /** Mở khung hỗ trợ → khấu trừ chấm chưa đọc (gọi từ handler, không qua effect). */
+  markStaffSeen: () => void
 }
 
 export function useSupportChat(staffOpen: boolean): SupportChatController {
+  const { user } = useAuth()
+  const ownerId = user?.id ?? null
   const [stored, setStored] = useState<StoredSupportTicket | null>(readStored)
   const [ticket, setTicket] = useState<SupportTicketDto | null>(null)
   const [isCreating, setIsCreating] = useState(false)
@@ -71,22 +77,31 @@ export function useSupportChat(staffOpen: boolean): SupportChatController {
   const [hasUnread, setHasUnread] = useState(false)
   // Ref chứ không phải state: so với messages.length trong callback poll, không cần re-render.
   const seenCountRef = useRef(0)
+  // Guard chống click kép: click thứ hai trước khi state kịp commit sẽ lọt qua `disabled`.
+  const creatingRef = useRef(false)
+  const sendingRef = useRef(false)
 
   // Đăng nhập/đăng xuất giữa chừng: phiên gắn với người cũ phải biến mất khỏi máy
   // (giống useChat — dùng chung máy không được thấy hội thoại của người trước).
-  const previousOwnerRef = useRef<string | null>(getStoredUser()?.id ?? null)
+  // `ownerId` từ useAuth là GIÁ TRỊ REACTIVE — effect chạy lại đúng lúc login/logout.
+  const previousOwnerRef = useRef(ownerId)
   useEffect(() => {
-    const currentOwner = getStoredUser()?.id ?? null
-    if (previousOwnerRef.current === currentOwner) return
-    previousOwnerRef.current = currentOwner
+    const previous = previousOwnerRef.current
+    if (previous === ownerId) return
+
+    previousOwnerRef.current = ownerId
+    // Khách guest đăng nhập giữa chừng thì giữ nguyên phiên — rất có thể chủ phiên
+    // chính là người vừa đăng nhập (BE vẫn khớp accessCode; user có JWT khớp userId).
+    if (previous === null) return
+
     localStorage.removeItem(STORAGE_KEY)
     setStored(null)
     setTicket(null)
     setHasUnread(false)
-  }, [])
+  }, [ownerId])
 
-  // Bootstrap + polling: 1 effect cho cả hai — lần tick đầu là bootstrap.
-  const storedId = stored?.id
+  // Bootstrap + polling: 1 effect cho cả hai — lần tick đầu là bootstrap. Effect
+  // chạy lại khi staffOpen đổi (đổi tần số poll) hoặc stored đổi (tạo/dọn phiên).
   useEffect(() => {
     if (!stored) return
     let cancelled = false
@@ -99,9 +114,10 @@ export function useSupportChat(staffOpen: boolean): SupportChatController {
         setTicket(data)
         setError(null)
         // Có tin staff/system mới mà khung hỗ trợ đang đóng → chấm badge.
+        // staffOpen đọc từ closure (effect re-run khi mở/đóng) nên luôn tươi.
         if (data.messages.length > seenCountRef.current) {
           seenCountRef.current = data.messages.length
-          if (!staffOpenRef.current) setHasUnread(true)
+          if (!staffOpen) setHasUnread(true)
         }
       } catch (err) {
         // Chỉ dọn phiên khi BE trả 404/403 — phiên thật sự hết hạn/không còn quyền.
@@ -123,56 +139,58 @@ export function useSupportChat(staffOpen: boolean): SupportChatController {
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [storedId, staffOpen]) // stored nguyên vẹn trong closure qua từng tick
+  }, [stored, staffOpen])
 
-  // staffOpen đọc trong poll callback mà không được đưa vào deps (interval sẽ reset)
-  // → giữ qua ref, chỉ hiệu chỉnh trong effect riêng.
-  const staffOpenRef = useRef(staffOpen)
-  useEffect(() => {
-    staffOpenRef.current = staffOpen
-    if (staffOpen) {
-      // Mở khung: khấu trừ ngay những gì đang hiển thị — chấm biến mất.
-      seenCountRef.current = ticket?.messages.length ?? seenCountRef.current
-      setHasUnread(false)
-    }
-  }, [staffOpen, ticket])
-
-  const create = useCallback(async (name: string, message: string) => {
-    setIsCreating(true)
-    setError(null)
-    try {
-      const user = getStoredUser()
-      const data = await createSupportTicket(user ? { message } : { customerName: name, message })
-      const next: StoredSupportTicket = { id: data.id, accessCode: data.accessCode, ownerId: user?.id ?? null }
-      writeStored(next)
-      setStored(next)
-      setTicket(data)
-      seenCountRef.current = data.messages.length
-      return true
-    } catch (err) {
-      setError(extractSupportErrorMessage(err, 'Không tạo được yêu cầu, vui lòng thử lại'))
-      return false
-    } finally {
-      setIsCreating(false)
-    }
+  const markStaffSeen = useCallback(() => {
+    setHasUnread(false)
   }, [])
 
-  const send = useCallback(async (content: string) => {
-    if (!stored) return false
-    setIsSending(true)
-    setError(null)
-    try {
-      const data = await sendSupportTicketMessage(stored.id, stored.accessCode, content)
-      setTicket(data)
-      seenCountRef.current = data.messages.length
-      return true
-    } catch (err) {
-      setError(extractSupportErrorMessage(err, 'Không gửi được tin nhắn, vui lòng thử lại'))
-      return false
-    } finally {
-      setIsSending(false)
-    }
-  }, [stored])
+  const create = useCallback(
+    async (name: string, message: string) => {
+      if (creatingRef.current) return false
+      creatingRef.current = true
+      setIsCreating(true)
+      setError(null)
+      try {
+        const data = await createSupportTicket(user ? { message } : { customerName: name, message })
+        const next: StoredSupportTicket = { id: data.id, accessCode: data.accessCode, ownerId: user?.id ?? null }
+        writeStored(next)
+        setStored(next)
+        setTicket(data)
+        seenCountRef.current = data.messages.length
+        return true
+      } catch (err) {
+        setError(extractSupportErrorMessage(err, 'Không tạo được yêu cầu, vui lòng thử lại'))
+        return false
+      } finally {
+        creatingRef.current = false
+        setIsCreating(false)
+      }
+    },
+    [user],
+  )
+
+  const send = useCallback(
+    async (content: string) => {
+      if (!stored || sendingRef.current) return false
+      sendingRef.current = true
+      setIsSending(true)
+      setError(null)
+      try {
+        const data = await sendSupportTicketMessage(stored.id, stored.accessCode, content)
+        setTicket(data)
+        seenCountRef.current = data.messages.length
+        return true
+      } catch (err) {
+        setError(extractSupportErrorMessage(err, 'Không gửi được tin nhắn, vui lòng thử lại'))
+        return false
+      } finally {
+        sendingRef.current = false
+        setIsSending(false)
+      }
+    },
+    [stored],
+  )
 
   const startNew = useCallback(() => {
     localStorage.removeItem(STORAGE_KEY)
@@ -183,5 +201,16 @@ export function useSupportChat(staffOpen: boolean): SupportChatController {
     seenCountRef.current = 0
   }, [])
 
-  return { ticket, hasUnread, isCreating, isSending, error, create, send, startNew }
+  return {
+    ticket,
+    isRestoring: stored !== null && ticket === null,
+    hasUnread,
+    isCreating,
+    isSending,
+    error,
+    create,
+    send,
+    startNew,
+    markStaffSeen,
+  }
 }

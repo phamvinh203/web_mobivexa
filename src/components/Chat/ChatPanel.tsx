@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Dialog from '@mui/material/Dialog'
@@ -27,7 +27,7 @@ import QuickReplies from './QuickReplies'
 import { BRAND } from '../../config/brand'
 import type { ChatEntry } from '../../hooks/useChat'
 import type { SupportChatController } from '../../hooks/useSupportChat'
-import { getStoredUser } from '../../utils/auth'
+import { useAuth } from '../../context/AuthContext'
 import type { SupportMessageDto } from '../../services/support.api'
 
 interface ChatPanelProps {
@@ -290,7 +290,7 @@ export default function ChatPanel({
  * Tách thành component con để state TextField không re-render khung chatbot chính.
  */
 function StaffLiveChat({ support }: { support: SupportChatController }) {
-  const currentUser = useMemo(() => getStoredUser(), [support.ticket?.id])
+  const { user } = useAuth()
   const [name, setName] = useState('')
   const [text, setText] = useState('')
   const threadRef = useRef<HTMLDivElement>(null)
@@ -303,13 +303,26 @@ function StaffLiveChat({ support }: { support: SupportChatController }) {
   }, [ticket?.messages.length])
 
   const submitCreate = async () => {
-    const ok = await support.create(currentUser?.fullName ?? name, text)
+    const ok = await support.create(user?.fullName ?? name, text)
     if (ok) setText('')
   }
 
   const submitSend = async () => {
     const ok = await support.send(text)
     if (ok) setText('')
+  }
+
+  // ─── Đang khôi phục phiên từ lần trước (bootstrap chưa về) — không cho tạo mới
+  // trong lúc này để tránh tạo trùng ăn 409 ───
+  if (support.isRestoring) {
+    return (
+      <Box sx={{ p: 4, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+        <CircularProgress size={28} sx={{ color: BRAND.teal }} />
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          Đang khôi phục phiên hỗ trợ của bạn…
+        </Typography>
+      </Box>
+    )
   }
 
   // ─── Chưa có phiên: form tạo yêu cầu ───
@@ -319,7 +332,7 @@ function StaffLiveChat({ support }: { support: SupportChatController }) {
         <DialogContentText variant="body2">
           Mô tả nhanh nhu cầu của bạn — yêu cầu vào ngay hàng đợi của nhân viên, câu trả lời hiện tại chỗ khi staff tiếp nhận.
         </DialogContentText>
-        {!currentUser && (
+        {!user && (
           <TextField
             label="Tên của bạn"
             size="small"
@@ -343,7 +356,7 @@ function StaffLiveChat({ support }: { support: SupportChatController }) {
         <Button
           variant="contained"
           onClick={submitCreate}
-          disabled={support.isCreating || text.trim() === '' || (!currentUser && name.trim() === '')}
+          disabled={support.isCreating || text.trim() === '' || (!user && name.trim() === '')}
           startIcon={support.isCreating ? <CircularProgress size={16} color="inherit" /> : <SendRoundedIcon />}
           sx={{ bgcolor: BRAND.teal, '&:hover': { bgcolor: BRAND.tealHover }, alignSelf: 'flex-end' }}
         >
@@ -420,6 +433,9 @@ function StaffLiveChat({ support }: { support: SupportChatController }) {
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
+                  // Bộ gõ tiếng Việt: Enter chốt từ đang composition là cắt mất chữ cuối
+                  // — cùng guard với ChatComposer của khung chatbot.
+                  if (e.nativeEvent.isComposing) return
                   e.preventDefault()
                   if (text.trim() !== '' && !support.isSending) submitSend()
                 }
