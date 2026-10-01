@@ -1,11 +1,9 @@
 import { useState } from 'react'
-import { useNavigate, useParams, useSearchParams, Link as RouterLink } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import Box from '@mui/material/Box'
 import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
-import Breadcrumbs from '@mui/material/Breadcrumbs'
-import Link from '@mui/material/Link'
 import Select from '@mui/material/Select'
 import type { SelectChangeEvent } from '@mui/material/Select'
 import MenuItem from '@mui/material/MenuItem'
@@ -15,13 +13,16 @@ import Drawer from '@mui/material/Drawer'
 import FilterListRoundedIcon from '@mui/icons-material/FilterListRounded'
 import ProductGrid from '../../components/Product/ProductGrid'
 import ProductFilterSidebar from '../../components/Product/ProductFilterSidebar'
+import PageBreadcrumb from '../../components/common/PageBreadcrumb'
 import PaginationBar from '../../components/common/PaginationBar'
-import { getProducts, productKeys } from '../../services/Product/ProductService'
+import { productListQuery } from '../../services/Product/ProductService'
 import type { ProductListQuery, ProductSort } from '../../services/Product/ProductTypes'
-import { getTags, tagKeys } from '../../services/Tag/TagService'
 import { useCategories } from '../../hooks/useCategories'
 import { useBrands } from '../../hooks/useBrands'
+import { usePageParam } from '../../hooks/usePageParam'
+import { useTags } from '../../hooks/useTags'
 import { PRICE_RANGES } from '../../config/priceRanges'
+import { PRODUCT_LIST_PATH, categoryPath } from '../../config/routes'
 
 /**
  * BE chỉ hỗ trợ 4 kiểu sắp xếp (resolveSort trong product.service.ts).
@@ -49,13 +50,13 @@ export default function ProductListPage() {
   const brand = searchParams.get('brand') ?? ''
   const tag = searchParams.get('tag') ?? ''
   const sort = (searchParams.get('sort') as ProductSort | null) ?? 'newest'
-  const page = Math.max(1, Number(searchParams.get('page')) || 1)
+  const [page] = usePageParam()
   // Vào qua /danh-muc/:categorySlug thì danh mục do route quyết định
   const category = categorySlug ?? searchParams.get('category') ?? ''
 
   const { categories, isPending: categoriesPending } = useCategories()
   const { brands, isPending: brandsPending } = useBrands()
-  const tagsQuery = useQuery({ queryKey: tagKeys.list, queryFn: getTags })
+  const { tags, isPending: tagsPending } = useTags()
   const currentCategory = categories.find((c) => c.slug === category)
 
   const priceRange = PRICE_RANGES.find((r) => r.id === priceRangeId)
@@ -74,8 +75,7 @@ export default function ProductListPage() {
   }
 
   const { data, isPending, isError, refetch } = useQuery({
-    queryKey: productKeys.list(query),
-    queryFn: () => getProducts(query),
+    ...productListQuery(query),
     // Đổi trang/bộ lọc thì giữ lưới cũ thay vì đập về 12 skeleton
     placeholderData: keepPreviousData,
   })
@@ -109,7 +109,7 @@ export default function ProductListPage() {
       const kept = new URLSearchParams(searchParams)
       kept.delete('page')
       const suffix = kept.toString() ? '?' + kept.toString() : ''
-      navigate((slug ? `/danh-muc/${slug}` : '/san-pham') + suffix)
+      navigate((slug ? categoryPath(slug) : PRODUCT_LIST_PATH) + suffix)
       return
     }
     patchParams({ category: slug })
@@ -128,10 +128,10 @@ export default function ProductListPage() {
     <ProductFilterSidebar
       categories={categories}
       brands={brands}
-      tags={tagsQuery.data?.tags ?? []}
+      tags={tags}
       categoriesLoading={categoriesPending}
       brandsLoading={brandsPending}
-      tagsLoading={tagsQuery.isPending}
+      tagsLoading={tagsPending}
       selectedCategory={category}
       onCategoryChange={handleCategoryChange}
       selectedBrand={brand}
@@ -146,15 +146,13 @@ export default function ProductListPage() {
 
   return (
     <Container sx={{ py: 4 }}>
-      <Breadcrumbs sx={{ mb: 2 }}>
-        <Link component={RouterLink} to="/" underline="hover" color="inherit">
-          Trang chủ
-        </Link>
-        <Link component={RouterLink} to="/san-pham" underline="hover" color="inherit">
-          Sản phẩm
-        </Link>
-        {currentCategory && <Typography color="text.primary">{currentCategory.name}</Typography>}
-      </Breadcrumbs>
+      <PageBreadcrumb
+        items={[
+          { label: 'Trang chủ', to: '/' },
+          { label: 'Sản phẩm', to: '/san-pham' },
+          ...(currentCategory ? [{ label: currentCategory.name }] : []),
+        ]}
+      />
 
       <Typography variant="h4" sx={{ fontWeight: 800, mb: 3 }}>
         {search

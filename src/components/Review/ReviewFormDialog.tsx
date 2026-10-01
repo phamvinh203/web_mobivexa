@@ -88,11 +88,13 @@ function ReviewForm({
   }, [photos])
   useEffect(() => () => photosRef.current.forEach((p) => URL.revokeObjectURL(p.previewUrl)), [])
 
+  const files = photos.map((p) => p.file)
+
   const mutation = useMutation({
     mutationFn: () =>
       review
-        ? updateReview({ id: review.id, rating, content, ...(files.length > 0 && { photos: files }) })
-        : createReview({ orderItemId: pendingItem!.id, rating, content, ...(files.length > 0 && { photos: files }) }),
+        ? updateReview({ id: review.id, rating, content, photos: files })
+        : createReview({ orderItemId: pendingItem!.id, rating, content, photos: files }),
     onSuccess: () => {
       toast.success(isEdit ? 'Đã cập nhật đánh giá' : 'Cảm ơn bạn đã đánh giá!')
       queryClient.invalidateQueries({ queryKey: reviewKeys.all })
@@ -110,28 +112,23 @@ function ReviewForm({
       const error = validateImageFile(file)
       if (error) return toast.error(error)
     }
-    // BE cắt bớt sau ảnh thứ 5 mà không báo lỗi — chặn ở đây để người dùng biết
-    setPhotos((prev) => {
-      if (prev.length + picked.length > MAX_REVIEW_PHOTOS) {
-        toast.info(`Tối đa ${MAX_REVIEW_PHOTOS} ảnh`)
-      }
-      const room = Math.max(0, MAX_REVIEW_PHOTOS - prev.length)
-      const added = picked.slice(0, room).map((file) => ({
-        file,
-        previewUrl: URL.createObjectURL(file),
-      }))
-      return [...prev, ...added]
-    })
+    // BE cắt bớt sau ảnh thứ 5 mà không báo lỗi — chặn ở đây để người dùng biết.
+    // Toast và createObjectURL là side effect nên không đặt trong updater của setPhotos
+    // (updater phải thuần; StrictMode gọi nó 2 lần).
+    const room = Math.max(0, MAX_REVIEW_PHOTOS - photos.length)
+    if (picked.length > room) toast.info(`Tối đa ${MAX_REVIEW_PHOTOS} ảnh`)
+
+    const added = picked.slice(0, room).map((file) => ({
+      file,
+      previewUrl: URL.createObjectURL(file),
+    }))
+    setPhotos([...photos, ...added])
   }
 
   const removePhoto = (index: number) => {
-    setPhotos((prev) => {
-      URL.revokeObjectURL(prev[index].previewUrl)
-      return prev.filter((_, i) => i !== index)
-    })
+    URL.revokeObjectURL(photos[index].previewUrl)
+    setPhotos(photos.filter((_, i) => i !== index))
   }
-
-  const files = photos.map((p) => p.file)
 
   const trimmedLength = content.trim().length
   const contentError =
@@ -211,9 +208,9 @@ function ReviewForm({
           )}
 
           {/* BE thay TOÀN BỘ ảnh cũ khi có ảnh mới — nói rõ để đừng mất ảnh oan */}
-          {isEdit && (review?.photos.length ?? 0) > 0 && (
+          {review && review.photos.length > 0 && (
             <Typography variant="caption" sx={{ color: 'warning.main', display: 'block', mt: 1 }}>
-              Đánh giá đang có {review?.photos.length} ảnh. Chọn ảnh mới sẽ thay thế toàn bộ ảnh cũ.
+              Đánh giá đang có {review.photos.length} ảnh. Chọn ảnh mới sẽ thay thế toàn bộ ảnh cũ.
             </Typography>
           )}
         </Box>

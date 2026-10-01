@@ -22,18 +22,21 @@ export function getActiveVariants(product: AnyProduct): ProductVariant[] {
   return product.variants.filter((v) => v.isActive)
 }
 
+/** Phiên bản rẻ nhất trong danh sách (ngang giá thì lấy cái đứng trước); null nếu danh sách rỗng. */
+export function getCheapestVariant(variants: ProductVariant[]): ProductVariant | null {
+  return variants.reduce<ProductVariant | null>(
+    (cheapest, v) => (!cheapest || Number(v.salePrice) < Number(cheapest.salePrice) ? v : cheapest),
+    null,
+  )
+}
+
 /**
  * Phiên bản dùng để hiển thị giá: rẻ nhất trong số đang bán.
  * BE đã sắp theo salePrice tăng dần nhưng vẫn tự chọn min — đừng phụ thuộc vào
  * thứ tự của một endpoint khác có thể đổi.
  */
 export function getDisplayVariant(product: AnyProduct): ProductVariant | null {
-  const active = getActiveVariants(product)
-  if (active.length === 0) return null
-
-  return active.reduce((cheapest, v) =>
-    Number(v.salePrice) < Number(cheapest.salePrice) ? v : cheapest,
-  )
+  return getCheapestVariant(getActiveVariants(product))
 }
 
 export interface DisplayPrice {

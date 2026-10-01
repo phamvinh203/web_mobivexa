@@ -4,17 +4,12 @@ import { useQuery } from '@tanstack/react-query'
 import Box from '@mui/material/Box'
 import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
-import Breadcrumbs from '@mui/material/Breadcrumbs'
-import Link from '@mui/material/Link'
 import Button from '@mui/material/Button'
-import IconButton from '@mui/material/IconButton'
 import Chip from '@mui/material/Chip'
 import Divider from '@mui/material/Divider'
 import Tabs from '@mui/material/Tabs'
 import Tab from '@mui/material/Tab'
 import Skeleton from '@mui/material/Skeleton'
-import RemoveRoundedIcon from '@mui/icons-material/RemoveRounded'
-import AddRoundedIcon from '@mui/icons-material/AddRounded'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
 import ImageNotSupportedOutlinedIcon from '@mui/icons-material/ImageNotSupportedOutlined'
 import LocalShippingRoundedIcon from '@mui/icons-material/LocalShippingRounded'
@@ -22,14 +17,17 @@ import VerifiedRoundedIcon from '@mui/icons-material/VerifiedRounded'
 import AutorenewRoundedIcon from '@mui/icons-material/AutorenewRounded'
 import ProductSection from '../../components/Home/ProductSection'
 import ProductReviews from '../../components/Review/ProductReviews'
+import PageBreadcrumb from '../../components/common/PageBreadcrumb'
+import QuantityStepper from '../../components/common/QuantityStepper'
 import ScrollRow from '../../components/common/ScrollRow'
 import FavoriteButton from '../../components/Product/FavoriteButton'
 import CompareButton from '../../components/Product/CompareButton'
 import Loading from '../../components/common/Loading'
-import { getProducts, productDetailQuery, productKeys } from '../../services/Product/ProductService'
-import type { ProductDetail, ProductVariant } from '../../services/Product/ProductTypes'
+import { productDetailQuery, productListQuery } from '../../services/Product/ProductService'
+import type { ProductDetail } from '../../services/Product/ProductTypes'
 import {
   cloudinaryThumb,
+  formatVariantSpecs,
   getActiveVariants,
   getDisplayVariant,
   getVariantPrice,
@@ -38,6 +36,8 @@ import { getProductReviewSummary, reviewKeys } from '../../services/Review/Revie
 import { useAddToCart } from '../../hooks/useCart'
 import { formatVND } from '../../utils/format'
 import { BRAND } from '../../config/brand'
+import { FREE_SHIPPING_THRESHOLD, RETURN_DAYS } from '../../config/store'
+import { categoryPath } from '../../config/routes'
 
 // Kéo theo DOMPurify (~11KB gzip) mà chỉ dùng ở tab mô tả — tách khỏi bundle chính
 const RichText = lazy(() => import('../../components/common/RichText'))
@@ -51,15 +51,16 @@ const ICON_ACTION_SX = {
   alignSelf: 'center',
 } as const
 
+/** Ba cam kết dưới nút mua hàng. */
+const POLICIES = [
+  { icon: LocalShippingRoundedIcon, text: `Miễn phí vận chuyển cho đơn từ ${formatVND(FREE_SHIPPING_THRESHOLD)}` },
+  { icon: VerifiedRoundedIcon, text: 'Hàng chính hãng 100%, đầy đủ hóa đơn' },
+  { icon: AutorenewRoundedIcon, text: `Đổi trả miễn phí trong ${RETURN_DAYS} ngày` },
+]
+
 /** Ảnh lớn ~440px và thumbnail 64px — xin Cloudinary bản vừa đủ thay vì ảnh gốc. */
 const HERO_WIDTH = 800
 const THUMB_WIDTH = 128
-
-/** Nhãn phiên bản ghép từ các thuộc tính có giá trị; không có gì thì rơi về SKU. */
-function variantLabel(variant: ProductVariant): string {
-  const parts = [variant.color, variant.storage, variant.ram].filter(Boolean)
-  return parts.length > 0 ? parts.join(' · ') : variant.sku
-}
 
 export default function ProductDetailPage() {
   const { slug } = useParams<{ slug: string }>()
@@ -71,7 +72,7 @@ export default function ProductDetailPage() {
   const product = data?.product
 
   if (isPending) {
-    return <Loading fullScreen={false} label="Đang tải sản phẩm..." />
+    return <Loading label="Đang tải sản phẩm..." />
   }
 
   // BE trả 404 cho cả sản phẩm không tồn tại lẫn sản phẩm đã bị ẩn
@@ -103,9 +104,6 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
   // giữ chỉ số trong mảng thì đổi phiên bản xong chỉ số cũ trỏ sang ảnh khác.
   const [pickedImageUrl, setPickedImageUrl] = useState<string | null>(null)
 
-  // Một object dùng cho cả queryKey lẫn queryFn — viết hai lần thì key mô tả
-  // sai thứ vừa fetch nếu sau này chỉ sửa một chỗ.
-  const relatedQueryParams = { category: product.category.slug, limit: 5 }
   // Cùng queryKey với ProductReviews nên TanStack dùng chung một request,
   // chỉ để lấy số hiện trên nhãn tab.
   const reviewSummary = useQuery({
@@ -113,10 +111,7 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
     queryFn: () => getProductReviewSummary(product.slug),
   })
 
-  const relatedQuery = useQuery({
-    queryKey: productKeys.list(relatedQueryParams),
-    queryFn: () => getProducts(relatedQueryParams),
-  })
+  const relatedQuery = useQuery(productListQuery({ category: product.category.slug, limit: 5 }))
 
   const activeVariants = getActiveVariants(product)
   const selectedVariant = activeVariants.find((v) => v.id === variantId) ?? activeVariants[0] ?? null
@@ -156,15 +151,13 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
 
   return (
     <Container sx={{ py: 4 }}>
-      <Breadcrumbs sx={{ mb: 2 }}>
-        <Link component={RouterLink} to="/" underline="hover" color="inherit">
-          Trang chủ
-        </Link>
-        <Link component={RouterLink} to={`/danh-muc/${product.category.slug}`} underline="hover" color="inherit">
-          {product.category.name}
-        </Link>
-        <Typography color="text.primary">{product.name}</Typography>
-      </Breadcrumbs>
+      <PageBreadcrumb
+        items={[
+          { label: 'Trang chủ', to: '/' },
+          { label: product.category.name, to: categoryPath(product.category.slug) },
+          { label: product.name },
+        ]}
+      />
 
       <Box sx={{ display: 'flex', gap: { xs: 3, md: 5 }, flexDirection: { xs: 'column', md: 'row' } }}>
         {/* ── Ảnh ── */}
@@ -252,7 +245,6 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
             {product.name}
           </Typography>
 
-
           <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, mt: 2, flexWrap: 'wrap' }}>
             <Typography variant="h4" sx={{ fontWeight: 800, color: 'error.main' }}>
               {formatVND(price?.salePrice ?? 0)}
@@ -284,7 +276,7 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
                     variant={variant.id === selectedVariant?.id ? 'contained' : 'outlined'}
                     sx={{ borderRadius: 999, textTransform: 'none' }}
                   >
-                    {variantLabel(variant)}
+                    {formatVariantSpecs(variant) || variant.sku}
                     {variant.stock === 0 && ' (hết)'}
                   </Button>
                 ))}
@@ -292,27 +284,11 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
             </Box>
           )}
 
-
-
           <Divider sx={{ my: 3 }} />
 
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <Typography sx={{ fontWeight: 600 }}>Số lượng</Typography>
-            <Box sx={{ display: 'flex', alignItems: 'center', border: '1px solid', borderColor: 'divider', borderRadius: 999 }}>
-              <IconButton size="small" onClick={() => setQuantity((q) => Math.max(1, q - 1))} aria-label="Giảm số lượng">
-                <RemoveRoundedIcon fontSize="small" />
-              </IconButton>
-              <Typography sx={{ width: 32, textAlign: 'center', fontWeight: 700 }}>{quantity}</Typography>
-              {/* Chặn ngay ở đây thay vì để BE trả lỗi lúc thêm vào giỏ */}
-              <IconButton
-                size="small"
-                onClick={() => setQuantity((q) => Math.min(stock, q + 1))}
-                disabled={quantity >= stock}
-                aria-label="Tăng số lượng"
-              >
-                <AddRoundedIcon fontSize="small" />
-              </IconButton>
-            </Box>
+            <QuantityStepper value={quantity} max={stock} onChange={setQuantity} />
           </Box>
 
           <Box sx={{ display: 'flex', gap: 2, mt: 3, flexWrap: 'wrap' }}>
@@ -344,18 +320,12 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
           </Box>
 
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25, mt: 3, bgcolor: BRAND.paper, borderRadius: 3, p: 2 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <LocalShippingRoundedIcon sx={{ color: BRAND.teal, fontSize: 20 }} />
-              <Typography variant="body2">Miễn phí vận chuyển cho đơn từ 500.000₫</Typography>
-            </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <VerifiedRoundedIcon sx={{ color: BRAND.teal, fontSize: 20 }} />
-              <Typography variant="body2">Hàng chính hãng 100%, đầy đủ hóa đơn</Typography>
-            </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <AutorenewRoundedIcon sx={{ color: BRAND.teal, fontSize: 20 }} />
-              <Typography variant="body2">Đổi trả miễn phí trong 7 ngày</Typography>
-            </Box>
+            {POLICIES.map(({ icon: Icon, text }) => (
+              <Box key={text} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Icon sx={{ color: BRAND.teal, fontSize: 20 }} />
+                <Typography variant="body2">{text}</Typography>
+              </Box>
+            ))}
           </Box>
         </Box>
       </Box>
@@ -405,7 +375,7 @@ function ProductDetailContent({ product }: { product: ProductDetail }) {
           title="Sản phẩm liên quan"
           products={related}
           isLoading={relatedQuery.isPending}
-          viewAllTo={`/danh-muc/${product.category.slug}`}
+          viewAllTo={categoryPath(product.category.slug)}
         />
       </Box>
     </Container>
