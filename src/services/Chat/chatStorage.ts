@@ -1,69 +1,118 @@
 /**
- * Ghi nhớ phiên chat đang mở giữa các lần tải trang.
+ * Ghi nhớ phiên chat + nội dung hội thoại giữa các lần tải trang (key ghim cứng
+ * "mobivexa_chat_session").
  *
- * Chỉ lưu ĐÚNG sessionId, không lưu nội dung: toàn bộ tin nhắn đã nằm ở BE và
- * lấy lại được bằng GET /chat/sessions/:id/messages. Chép thêm một bản vào
- * localStorage là tự tạo ra bản thứ hai để lệch nhau.
+ * Khác bản cũ (chỉ lưu sessionId rồi GET lịch sử từ BE): hợp đồng SSE mới KHÔNG
+ * có endpoint đọc lịch sử — POST /api/chat chỉ trả stream của lượt hiện tại. Nên
+ * nội dung phải do FE tự lưu, và card sản phẩm cũng được giữ lại để render lại
+ * đúng sau khi F5 thay vì mất hết.
  */
 
-const STORAGE_KEY = 'mobivexa_chat_session'
+import type { ChatStreamProduct } from '../chat.api'
 
-interface StoredSession {
-  sessionId: string
-  /** id tài khoản lúc chat, null nếu khi đó là khách vãng lai. */
-  ownerId: string | null
+export const CHAT_STORAGE_KEY = 'mobivexa_chat_session'
+
+/** Một bong bóng được lưu: chỉ user/bot HOÀN CHỈNH, không lưu bong bóng lỗi hay tin đang stream. */
+export interface StoredChatMessage {
+  role: 'USER' | 'MODEL'
+  content: string
+  products?: ChatStreamProduct[]
 }
 
-function parse(raw: string): StoredSession | null {
+interface StoredChatState {
+  sessionId: string | null
+  /** id tài khoản lúc chat, null nếu khi đó là khách vãng lai. */
+  ownerId: string | null
+  messages: StoredChatMessage[]
+}
+
+/** Giới hạn phòng khi hội thoại chạy rất dài làm tràn quota localStorage. */
+const MAX_STORED_MESSAGES = 100
+
+function parse(raw: string): StoredChatState | null {
   try {
-    const parsed: unknown = JSON.parse(raw) as StoredSession
+    const parsed: unknown = JSON.parse(raw) as StoredChatState
     if (typeof parsed !== 'object' || parsed === null) return null
 
-    const { sessionId, ownerId } = parsed as Partial<StoredSession>
-    if (typeof sessionId !== 'string' || sessionId === '') return null
+    const { sessionId, ownerId, messages } = parsed as Partial<StoredChatState>
+    if (sessionId !== null && typeof sessionId !== 'string') return null
     if (ownerId !== null && typeof ownerId !== 'string') return null
+    if (!Array.isArray(messages)) return null
 
-    return { sessionId, ownerId }
+    // Mỗi phần tử phải đúng shape, sai thì bỏ từng cái thay vì vứt cả phiên.
+    const valid = messages.filter(
+      (message): message is StoredChatMessage =>
+        typeof message === 'object' &&
+        message !== null &&
+        (message.role === 'USER' || message.role === 'MODEL') &&
+        typeof message.content === 'string',
+    )
+
+    return { sessionId, ownerId, messages: valid }
   } catch {
     return null
   }
 }
 
 /**
- * Phiên dùng được cho người đang đăng nhập, null nếu không có hoặc không phải
- * của họ.
- *
- * Phiên của KHÁCH (ownerId null) thì ai cũng nhận được — đúng với BE:
- * resolveSession chỉ chặn khi session.userId đã có giá trị và khác người gọi.
- * Nhờ vậy khách chat dở rồi đăng nhập vẫn đọc tiếp được mạch cũ, và BE sẽ gắn
- * phiên đó về tài khoản ở lượt gửi kế tiếp.
- *
- * Ngược lại, phiên của tài khoản A không bao giờ hiện trên màn hình của B hay
- * của khách: đó là lịch sử mua sắm của người khác.
+ * Trả về hội thoại CỦA NGƯỜI ĐANG DÙNG. Phiên của tài khoản A không bao giờ
+ * hiện trên màn hình của B — đó là lịch sử tư vấn mua sắm của người khác.
+ * Phiên của KHÁCH (ownerId null) thì ai cũng nhận tiếp được: BE gắn phiên vào
+ * tài khoản ở lượt gửi kế tiếp nên mạch hội thoại vẫn liền.
  */
-export function readChatSession(currentUserId: string | null): string | null {
-  const raw = localStorage.getItem(STORAGE_KEY)
+export function readChatState(currentUserId: string | null): { sessionId: string | null; messages: StoredChatMessage[] } | null {
+  let raw: string | null
+  try {
+    raw = localStorage.getItem(CHAT_STORAGE_KEY)
+  } catch {
+    return null // localStorage bị chặn (duyệt ẩn nghiêm ngặt) — chat vẫn chạy, chỉ là không nhớ
+  }
   if (!raw) return null
 
   const stored = parse(raw)
   if (!stored) {
-    localStorage.removeItem(STORAGE_KEY)
+    try {
+      localStorage.removeItem(CHAT_STORAGE_KEY)
+    } catch {
+      // bỏ qua — không xoá được cũng không chặn chat
+    }
     return null
   }
 
   if (stored.ownerId !== null && stored.ownerId !== currentUserId) {
-    localStorage.removeItem(STORAGE_KEY)
+    try {
+      localStorage.removeItem(CHAT_STORAGE_KEY)
+    } catch {
+      // bỏ qua
+    }
     return null
   }
 
-  return stored.sessionId
+  return { sessionId: stored.sessionId, messages: stored.messages }
 }
 
-export function writeChatSession(sessionId: string, ownerId: string | null): void {
-  const value: StoredSession = { sessionId, ownerId }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(value))
+/**
+ * Ghi đè toàn bộ trạng thái. Gọi ở thời điểm hội thoại ỔN ĐỊNH (sau done, sau
+ * xoá bong bóng lỗi) — không gọi trong lúc stream để tránh viết localStorage
+ * hàng chục lần mỗi giây.
+ */
+export function writeChatState(state: { sessionId: string | null; messages: StoredChatMessage[] }, ownerId: string | null): void {
+  const value: StoredChatState = {
+    sessionId: state.sessionId,
+    ownerId,
+    messages: state.messages.slice(-MAX_STORED_MESSAGES),
+  }
+  try {
+    localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(value))
+  } catch {
+    // Quota đầy hoặc storage bị chặn — chat trong phiên vẫn chạy bình thường.
+  }
 }
 
-export function clearChatSession(): void {
-  localStorage.removeItem(STORAGE_KEY)
+export function clearChatState(): void {
+  try {
+    localStorage.removeItem(CHAT_STORAGE_KEY)
+  } catch {
+    // bỏ qua
+  }
 }

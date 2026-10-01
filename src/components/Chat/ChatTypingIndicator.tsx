@@ -1,5 +1,5 @@
 import Box from '@mui/material/Box'
-import { BotAvatar } from './ChatMessage'
+import { BotAvatar } from './MessageBubble'
 import { BRAND } from '../../config/brand'
 
 const DOTS = [0, 1, 2]

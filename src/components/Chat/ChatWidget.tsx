@@ -4,6 +4,8 @@ import Fab from '@mui/material/Fab'
 import Grow from '@mui/material/Grow'
 import Tooltip from '@mui/material/Tooltip'
 import useMediaQuery from '@mui/material/useMediaQuery'
+import Badge from '@mui/material/Badge'
+import { useTheme } from '@mui/material/styles'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import SupportAgentRoundedIcon from '@mui/icons-material/SupportAgentRounded'
 import ChatPanel from './ChatPanel'
@@ -21,16 +23,35 @@ const COMPARE_BAR_OFFSET = 72
 const EDGE_GAP = 16
 
 /**
- * Nút chat nổi + khung hội thoại, mount MỘT LẦN ở App nên có mặt trên mọi trang.
+ * Nút chat nổi + khung hội thoại, mount MỘT LẦN ở App nên có mặt trên mọi trang
+ * của web khách (web admin là app riêng 5002 nên không cần lọc route nào).
  *
  * Đặt ở App chứ không phải Layout là có chủ đích: Layout không bao các trang
  * đăng nhập/đăng ký, mà widget nằm ngoài <Routes> thì trạng thái hội thoại còn
  * nguyên khi khách đổi trang — không phải tải lại lịch sử sau mỗi lần bấm link.
+ *
+ * BE trả 503 (chatbot tắt) thì hook set isChatbotDisabled → widget tự biến mất
+ * khỏi mọi trang, không render nút lẻ loi bấm không được gì.
  */
 export default function ChatWidget() {
-  const { isOpen, open, close, entries, isRestoring, isSending, send, retry, startNewConversation } = useChat()
+  const {
+    isOpen,
+    open,
+    close,
+    entries,
+    isSending,
+    rateLimitSeconds,
+    isChatbotDisabled,
+    isSessionEnded,
+    hasUnread,
+    send,
+    retry,
+    startNewConversation,
+  } = useChat()
   const { items } = useCompare()
   const { pathname } = useLocation()
+  const theme = useTheme()
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'))
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 
   /**
@@ -43,28 +64,41 @@ export default function ChatWidget() {
   const compareBarVisible = items.length > 0 && pathname !== COMPARE_PATH
   const bottom = compareBarVisible ? COMPARE_BAR_OFFSET + EDGE_GAP : EDGE_GAP
 
+  if (isChatbotDisabled) return null
+
   return (
     <Box
-      sx={{
-        position: 'fixed',
-        right: { xs: 12, sm: EDGE_GAP },
-        bottom,
-        // Trên khay so sánh (cùng zIndex nhưng widget render sau), dưới Drawer
-        // và Dialog — đang mở form đánh giá thì nút chat không được đè lên.
-        zIndex: (theme) => theme.zIndex.appBar,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'flex-end',
-        gap: 1.5,
-        transition: 'bottom .2s ease',
-      }}
+      sx={
+        isOpen && isMobile
+          ? {
+              // MOBILE: khung chat phủ kín màn hình (hợp đồng FE mục 3) — không
+              // còn là "góc phải dưới" mà là cả viewport, trên mọi nội dung trang.
+              position: 'fixed',
+              inset: 0,
+              zIndex: theme.zIndex.appBar,
+            }
+          : {
+              position: 'fixed',
+              right: { xs: 12, sm: EDGE_GAP },
+              bottom,
+              // Trên khay so sánh (cùng zIndex nhưng widget render sau), dưới Drawer
+              // và Dialog — đang mở form đánh giá thì nút chat không được đè lên.
+              zIndex: theme.zIndex.appBar,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'flex-end',
+              gap: 1.5,
+              transition: 'bottom .2s ease',
+            }
+      }
     >
       <Grow in={isOpen} style={{ transformOrigin: 'bottom right' }} unmountOnExit>
-        <Box>
+        <Box sx={isOpen && isMobile ? { width: '100%', height: '100%' } : undefined}>
           <ChatPanel
             entries={entries}
-            isRestoring={isRestoring}
             isSending={isSending}
+            rateLimitSeconds={rateLimitSeconds}
+            isSessionEnded={isSessionEnded}
             onSend={send}
             onRetry={retry}
             onClose={close}
@@ -73,41 +107,51 @@ export default function ChatWidget() {
         </Box>
       </Grow>
 
-      <Tooltip title={isOpen ? 'Thu gọn' : 'Chat với trợ lý'} placement="left">
-        <Fab
-          color="primary"
-          onClick={isOpen ? close : open}
-          aria-label={isOpen ? 'Đóng khung chat' : 'Mở khung chat với trợ lý'}
-          aria-expanded={isOpen}
-          sx={{
-            position: 'relative',
-            background: `linear-gradient(135deg, ${BRAND.teal}, ${BRAND.blue})`,
-            boxShadow: '0 8px 24px rgba(0,191,166,.38)',
-            '&:hover': { background: `linear-gradient(135deg, ${BRAND.tealHover}, ${BRAND.blue})` },
-            // Vòng sóng nhẹ để khách nhận ra có trợ lý — tắt khi khung đang mở
-            // (đã thấy rồi thì không cần gọi nữa) và khi hệ điều hành xin giảm
-            // chuyển động.
-            '&::after':
-              isOpen || reduceMotion
-                ? undefined
-                : {
-                    content: '""',
-                    position: 'absolute',
-                    inset: 0,
-                    borderRadius: '50%',
-                    border: `2px solid ${BRAND.teal}`,
-                    animation: 'chatFabPulse 2.4s ease-out infinite',
-                  },
-            '@keyframes chatFabPulse': {
-              '0%': { transform: 'scale(1)', opacity: 0.6 },
-              '70%': { transform: 'scale(1.45)', opacity: 0 },
-              '100%': { transform: 'scale(1.45)', opacity: 0 },
-            },
-          }}
-        >
-          {isOpen ? <CloseRoundedIcon /> : <SupportAgentRoundedIcon />}
-        </Fab>
-      </Tooltip>
+      {/* Mobile đang mở panel phủ kín màn hình thì ẩn FAB — nó đè lên nút Gửi.
+          Desktop giữ FAB làm nút đóng nhanh (icon X) như mọi widget chat quen thuộc. */}
+      {!(isOpen && isMobile) && (
+        <Tooltip title={isOpen ? 'Thu gọn' : 'Chat với trợ lý'} placement="left">
+          <Badge
+            color="error"
+            variant="dot"
+            invisible={!hasUnread || isOpen}
+            // Chấm chưa đọc phải nổi trên nền gradient của FAB.
+            sx={{ '& .MuiBadge-badge': { top: 6, right: 6, boxShadow: '0 0 0 2px #fff' } }}
+          >
+            <Fab
+              color="primary"
+              onClick={isOpen ? close : open}
+              aria-label={isOpen ? 'Đóng khung chat' : 'Mở khung chat với trợ lý'}
+              aria-expanded={isOpen}
+              sx={{
+                background: `linear-gradient(135deg, ${BRAND.teal}, ${BRAND.blue})`,
+                boxShadow: '0 8px 24px rgba(0,191,166,.38)',
+                '&:hover': { background: `linear-gradient(135deg, ${BRAND.tealHover}, ${BRAND.blue})` },
+                // Vòng sóng nhẹ để khách nhận ra có trợ lý — tắt khi khung mở
+                // (đã thấy rồi) hoặc hệ điều hành xin giảm chuyển động.
+                '&::after':
+                  isOpen || reduceMotion
+                    ? undefined
+                    : {
+                        content: '""',
+                        position: 'absolute',
+                        inset: 0,
+                        borderRadius: '50%',
+                        border: `2px solid ${BRAND.teal}`,
+                        animation: 'chatFabPulse 2.4s ease-out infinite',
+                      },
+                '@keyframes chatFabPulse': {
+                  '0%': { transform: 'scale(1)', opacity: 0.6 },
+                  '70%': { transform: 'scale(1.45)', opacity: 0 },
+                  '100%': { transform: 'scale(1.45)', opacity: 0 },
+                },
+              }}
+            >
+              {isOpen ? <CloseRoundedIcon /> : <SupportAgentRoundedIcon />}
+            </Fab>
+          </Badge>
+        </Tooltip>
+      )}
     </Box>
   )
 }

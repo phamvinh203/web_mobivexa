@@ -1,9 +1,14 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Box from '@mui/material/Box'
-import Chip from '@mui/material/Chip'
-import CircularProgress from '@mui/material/CircularProgress'
+import Button from '@mui/material/Button'
+import Dialog from '@mui/material/Dialog'
+import DialogActions from '@mui/material/DialogActions'
+import DialogContent from '@mui/material/DialogContent'
+import DialogContentText from '@mui/material/DialogContentText'
+import DialogTitle from '@mui/material/DialogTitle'
 import IconButton from '@mui/material/IconButton'
 import Paper from '@mui/material/Paper'
+import Alert from '@mui/material/Alert'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
@@ -12,38 +17,37 @@ import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import RestartAltRoundedIcon from '@mui/icons-material/RestartAltRounded'
 import SupportAgentRoundedIcon from '@mui/icons-material/SupportAgentRounded'
 import ChatComposer from './ChatComposer'
-import ChatMessage from './ChatMessage'
+import MessageBubble from './MessageBubble'
 import ChatTypingIndicator from './ChatTypingIndicator'
+import QuickReplies from './QuickReplies'
 import { BRAND } from '../../config/brand'
 import type { ChatEntry } from '../../hooks/useChat'
 
-/**
- * Câu hỏi mồi cho khung trống. Bám sát 4 công cụ bot có thật
- * (be_mobivexa/src/services/chatbot_tools.ts: searchProducts, getProductDetail,
- * listCategories, listBrands) — gợi ý thứ bot không tra được chỉ dạy khách cách
- * nhận một câu từ chối.
- */
-const SUGGESTIONS = [
-  'Cửa hàng đang bán những hãng nào?',
-  'Gợi ý điện thoại dưới 10 triệu',
-  'Tư vấn máy chụp ảnh đẹp tầm 15-20 triệu',
-  'Samsung có mẫu nào đáng mua không?',
-]
-
 interface ChatPanelProps {
   entries: ChatEntry[]
-  isRestoring: boolean
   isSending: boolean
+  /** Số giây còn lại của hình phạt 429; 0 là bình thường. */
+  rateLimitSeconds: number
+  /** Lỗi phiên — hiện banner thay vì cho gửi vào phiên đã chết. */
+  isSessionEnded: boolean
   onSend: (message: string) => void
   onRetry: () => void
   onClose: () => void
   onNewConversation: () => void
 }
 
+/**
+ * Thông tin liên hệ nhân viên. CHƯA có số thật — giữ placeholder ghi chú rõ để
+ * chủ dự án chỉ việc thay chuỗi, không phải mò lại component.
+ */
+const STAFF_HOTLINE = '1900 xxxx (số sẽ được cập nhật)'
+const STAFF_ZALO = 'Zalo OA "Mobivexa" (đang chờ kích hoạt)'
+
 export default function ChatPanel({
   entries,
-  isRestoring,
   isSending,
+  rateLimitSeconds,
+  isSessionEnded,
   onSend,
   onRetry,
   onClose,
@@ -52,37 +56,48 @@ export default function ChatPanel({
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'))
   const threadRef = useRef<HTMLDivElement>(null)
+  const [staffDialogOpen, setStaffDialogOpen] = useState(false)
 
-  // Bám đáy sau mỗi tin mới và khi ba chấm hiện ra — khung cao 560px thì chỉ vài
-  // lượt là câu trả lời mới nằm ngoài tầm nhìn.
+  // Bám đáy sau mỗi delta/bong bóng mới — khung cao 560px thì vài lượt là câu
+  // trả lời mới nằm ngoài tầm nhìn. isSending đổi nhanh khi stream, đủ để kéo.
   useEffect(() => {
     const thread = threadRef.current
     if (thread) thread.scrollTop = thread.scrollHeight
-  }, [entries, isSending])
+  }, [entries, isSending, rateLimitSeconds])
 
-  /** Trên mobile khung chat phủ gần kín màn hình, mở sản phẩm mà không đóng thì khách không thấy gì. */
+  /** Trên mobile khung chat phủ kín màn hình, mở sản phẩm mà không đóng thì khách không thấy gì. */
   const handleOpenProduct = () => {
     if (isMobile) onClose()
   }
 
-  const isEmpty = entries.length === 0 && !isRestoring
+  const isEmpty = entries.length === 0 && !isSending
+  // Delta đổ về rồi thì bubble đang stream tự hiện; chỉ hiện 3 chấm khi bot
+  // "cầm câu" chưa ra chữ (giai đoạn gọi model/tools).
+  const isWaitingFirstChunk = isSending && !entries.some((entry) => entry.isStreaming && (entry.content !== '' || (entry.products?.length ?? 0) > 0))
+
+  const composerDisabled = isSending || rateLimitSeconds > 0 || isSessionEnded
+  const composerNotice = isSessionEnded
+    ? 'Phiên chat đã kết thúc. Bấm "Bắt đầu chat mới" để tiếp tục.'
+    : rateLimitSeconds > 0
+      ? `Bạn nhắn quá nhanh — chờ ${rateLimitSeconds}s nữa nhé.`
+      : undefined
 
   return (
     <Paper
       elevation={0}
       role="dialog"
-      aria-label="Trợ lý tư vấn Mobivexa"
+      aria-label="Mobivexa Assistant"
       sx={{
-        width: { xs: 'calc(100vw - 24px)', sm: 380 },
-        height: { xs: 'calc(100dvh - 148px)', sm: 560 },
-        maxHeight: 'calc(100dvh - 120px)',
+        width: { xs: '100%', sm: 380 },
+        height: { xs: '100%', sm: 560 },
+        maxHeight: { xs: '100%', sm: 'calc(100dvh - 120px)' },
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden',
-        borderRadius: 3,
-        border: '1px solid',
+        borderRadius: { xs: 0, sm: 3 },
+        border: { xs: 'none', sm: '1px solid' },
         borderColor: 'divider',
-        boxShadow: '0 18px 48px rgba(16,19,22,.22)',
+        boxShadow: { xs: 'none', sm: '0 18px 48px rgba(16,19,22,.22)' },
       }}
     >
       <Box
@@ -111,9 +126,9 @@ export default function ChatPanel({
         </Box>
 
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontWeight: 700, lineHeight: 1.2 }}>Trợ lý Mobivexa</Typography>
+          <Typography sx={{ fontWeight: 700, lineHeight: 1.2 }}>Mobivexa Assistant</Typography>
           <Typography variant="caption" sx={{ opacity: 0.85 }}>
-            Tư vấn sản phẩm, giá và tồn kho
+            Trợ lý mua sắm — tư vấn sản phẩm, giá và ưu đãi
           </Typography>
         </Box>
 
@@ -149,54 +164,90 @@ export default function ChatPanel({
           bgcolor: BRAND.paper,
         }}
       >
-        {isRestoring && (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
-            <CircularProgress size={22} />
-          </Box>
+        {isSessionEnded && (
+          <Alert
+            severity="warning"
+            action={
+              <Button color="inherit" size="small" onClick={onNewConversation}>
+                Bắt đầu chat mới
+              </Button>
+            }
+            sx={{ borderRadius: 2 }}
+          >
+            Phiên chat kết thúc.
+          </Alert>
         )}
 
         {isEmpty && (
           <>
-            <ChatMessage
+            <MessageBubble
               entry={{
                 id: 'greeting',
                 role: 'MODEL',
                 content:
-                  'Xin chào! Mình là trợ lý của Mobivexa. Bạn đang tìm máy nào, tầm giá bao nhiêu để mình gợi ý nhé?',
+                  'Xin chào! Mình là **Mobivexa Assistant**. Bạn đang tìm máy nào hay cần tư vấn theo ngân sách? Chọn nhanh một chủ đề bên dưới nhé!',
               }}
               onRetry={onRetry}
               onOpenProduct={handleOpenProduct}
             />
 
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, pl: 4.5 }}>
-              {SUGGESTIONS.map((suggestion) => (
-                <Chip
-                  key={suggestion}
-                  label={suggestion}
-                  variant="outlined"
-                  size="small"
-                  onClick={() => onSend(suggestion)}
-                  sx={{
-                    bgcolor: '#fff',
-                    height: 'auto',
-                    py: 0.5,
-                    '& .MuiChip-label': { whiteSpace: 'normal', fontSize: 12.5 },
-                    '&:hover': { borderColor: BRAND.teal, color: BRAND.teal },
-                  }}
-                />
-              ))}
-            </Box>
+            <QuickReplies onPick={onSend} />
           </>
         )}
 
         {entries.map((entry) => (
-          <ChatMessage key={entry.id} entry={entry} onRetry={onRetry} onOpenProduct={handleOpenProduct} />
+          <MessageBubble key={entry.id} entry={entry} onRetry={onRetry} onOpenProduct={handleOpenProduct} />
         ))}
 
-        {isSending && <ChatTypingIndicator />}
+        {isWaitingFirstChunk && <ChatTypingIndicator />}
       </Box>
 
-      <ChatComposer isSending={isSending} onSend={onSend} autoFocus={!isMobile} />
+      <Box sx={{ px: 1.25, pt: 0.75, bgcolor: '#fff' }}>
+        <Button
+          size="small"
+          fullWidth
+          color="inherit"
+          startIcon={<SupportAgentRoundedIcon sx={{ fontSize: 16 }} />}
+          onClick={() => setStaffDialogOpen(true)}
+          sx={{ justifyContent: 'flex-start', fontSize: 12, color: 'text.secondary', py: 0.5, minHeight: 0 }}
+        >
+          Cần người hỗ trợ trực tiếp? Kết nối nhân viên
+        </Button>
+      </Box>
+
+      <ChatComposer
+        isSending={isSending}
+        disabled={composerDisabled}
+        notice={composerNotice}
+        onSend={onSend}
+        autoFocus={!isMobile}
+      />
+
+      <Dialog open={staffDialogOpen} onClose={() => setStaffDialogOpen(false)} fullWidth maxWidth="xs">
+        <DialogTitle>Kết nối nhân viên</DialogTitle>
+        <DialogContent dividers>
+          <DialogContentText component="div" sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <Box>
+              <Typography variant="subtitle2">Hotline</Typography>
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                {STAFF_HOTLINE}
+              </Typography>
+            </Box>
+            <Box>
+              <Typography variant="subtitle2">Zalo</Typography>
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                {STAFF_ZALO}
+              </Typography>
+            </Box>
+            <Typography variant="caption" sx={{ color: 'text.disabled' }}>
+              Giờ làm việc: 8:00 – 21:00 hằng ngày. Số liên hệ thật sẽ được cập nhật khi có thông tin chính thức.
+            </Typography>
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setStaffDialogOpen(false)}>Đóng</Button>
+        </DialogActions>
+      </Dialog>
     </Paper>
   )
 }
