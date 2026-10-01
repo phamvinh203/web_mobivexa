@@ -26,15 +26,16 @@ import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded
 import PersonOutlineIcon from '@mui/icons-material/PersonOutlined'
 import MenuIcon from '@mui/icons-material/Menu'
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded'
-import { toast } from 'react-toastify'
 import { useAuth } from '../../context/AuthContext'
 import { useCategories } from '../../hooks/useCategories'
 import { useCart } from '../../hooks/useCart'
 import { useFavoriteCount } from '../../hooks/useFavorites'
+import { useLogout } from '../../hooks/useLogout'
 import { ACCOUNT_NAV_ITEMS } from '../../config/accountNav'
 import { HEADER_HEIGHT } from '../../config/layout'
 import { BRAND } from '../../config/brand'
 import Logo from './Logo'
+import { categoryPath } from '../../config/routes'
 
 const NAV_LINKS = [
   { to: '/tin-tuc', label: 'Tin tức' },
@@ -56,12 +57,27 @@ const searchFieldSx = {
   '&:focus-within': { borderColor: BRAND.teal, bgcolor: '#fff' },
 } as const
 
+/** Tên + email người dùng ở đầu menu tài khoản (desktop) và Drawer (mobile). */
+function UserSummary({ fullName, email }: { fullName: string; email: string }) {
+  return (
+    <Box sx={{ px: 2, py: 1 }}>
+      <Typography variant="subtitle2" noWrap>
+        {fullName}
+      </Typography>
+      <Typography variant="caption" color="text.secondary" noWrap>
+        {email}
+      </Typography>
+    </Box>
+  )
+}
+
 export default function Header() {
   const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
   const [searchValue, setSearchValue] = useState('')
-  const { user, signOut } = useAuth()
+  const { user } = useAuth()
+  const logout = useLogout()
   // Chỉ dùng trong Drawer mobile, mà Drawer không mount con khi đóng — nên đừng
   // gọi API trên mọi route chỉ để không ai đọc tới.
   const { categories } = useCategories({ enabled: mobileOpen })
@@ -74,9 +90,7 @@ export default function Header() {
 
   const handleLogout = () => {
     setAccountAnchor(null)
-    signOut()
-    toast.success('Đã đăng xuất')
-    navigate('/login', { replace: true })
+    logout()
   }
 
   const handleSearchSubmit = (event: FormEvent) => {
@@ -181,14 +195,7 @@ export default function Header() {
                     transformOrigin={{ vertical: 'top', horizontal: 'right' }}
                     slotProps={{ paper: { sx: { minWidth: 220, borderRadius: 2 } } }}
                   >
-                    <Box sx={{ px: 2, py: 1 }}>
-                      <Typography variant="subtitle2" noWrap>
-                        {user.fullName}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary" noWrap>
-                        {user.email}
-                      </Typography>
-                    </Box>
+                    <UserSummary fullName={user.fullName} email={user.email} />
                     <Divider />
                     {ACCOUNT_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
                       <MenuItem
@@ -253,7 +260,7 @@ export default function Header() {
         <Box sx={{ width: 260 }} role="presentation" onClick={() => setMobileOpen(false)}>
           <List>
             {categories.map((category) => (
-              <ListItemButton key={category.id} component={RouterLink} to={`/danh-muc/${category.slug}`}>
+              <ListItemButton key={category.id} component={RouterLink} to={categoryPath(category.slug)}>
                 <ListItemText primary={category.name} />
               </ListItemButton>
             ))}
@@ -270,14 +277,7 @@ export default function Header() {
 
             {user ? (
               <>
-                <Box sx={{ px: 2, py: 1 }}>
-                  <Typography variant="subtitle2" noWrap>
-                    {user.fullName}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary" noWrap>
-                    {user.email}
-                  </Typography>
-                </Box>
+                <UserSummary fullName={user.fullName} email={user.email} />
                 {ACCOUNT_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
                   <ListItemButton key={to} component={RouterLink} to={to}>
                     <Icon fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />

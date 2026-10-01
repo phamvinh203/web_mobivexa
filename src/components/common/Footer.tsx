@@ -4,7 +4,9 @@ import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
 import Link from '@mui/material/Link'
 import { BRAND } from '../../config/brand'
+import { STORE_CONTACT } from '../../config/store'
 import { useCategories } from '../../hooks/useCategories'
+import { categoryPath } from '../../config/routes'
 
 const SUPPORT_LINKS = ['Hướng dẫn mua hàng', 'Chính sách đổi trả', 'Chính sách bảo hành', 'Câu hỏi thường gặp']
 
@@ -40,7 +42,7 @@ export default function Footer() {
               <Link
                 key={category.id}
                 component={RouterLink}
-                to={`/danh-muc/${category.slug}`}
+                to={categoryPath(category.slug)}
                 underline="hover"
                 sx={{ color: 'grey.400', '&:hover': { color: '#fff' } }}
               >
@@ -74,11 +76,11 @@ export default function Footer() {
             Liên hệ
           </Link>
           <Typography variant="body2" sx={{ color: 'grey.400' }}>
-            1900 6789
+            {STORE_CONTACT.hotline}
             <br />
-            support@mobivexa.vn
+            {STORE_CONTACT.email}
             <br />
-            123 Nguyễn Văn Linh, Q.7, TP.HCM
+            {STORE_CONTACT.address}
           </Typography>
         </Box>
       </Container>
