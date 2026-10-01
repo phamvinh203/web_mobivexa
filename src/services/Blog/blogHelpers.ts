@@ -79,7 +79,7 @@ export function buildTableOfContents(html: string): { toc: TocItem[]; html: stri
 
 /**
  * `[cha, danh mục]` (bỏ phần tử `null`) — nguồn DUY NHẤT cho cả breadcrumb UI
- * (`BlogArticle`/`BlogBreadcrumb`, dùng `slug`+`isActive` để quyết link/text
+ * (`BlogArticle`/`PageBreadcrumb`, dùng `slug`+`isActive` để quyết link/text
  * theo QA-A-004) lẫn breadcrumb JSON-LD (`BlogDetailPage`, dùng `name`+`slug`
  * để build URL tuyệt đối) — tránh 2 nơi tự lặp lại logic "có category.parent
  * thì thêm trước" rồi lệch nhau dần.
@@ -87,6 +87,17 @@ export function buildTableOfContents(html: string): { toc: TocItem[]; html: stri
 export function getCategoryBreadcrumbChain(category: BlogCategoryWithParent | null): BlogCategoryRef[] {
   if (!category) return []
   return category.parent ? [category.parent, category] : [category]
+}
+
+// ── Canonical cho trang danh sách có phân trang ─────────────────────────────────
+
+/**
+ * `origin + pathname` (ổn định theo route) + `?page=N` khi N > 1 — KHÔNG dùng
+ * `window.location.href` vì nó kéo theo `?utm_…`/`#hash` vào canonical (RVW-021).
+ */
+export function getPagedCanonical(page: number): string {
+  const { origin, pathname } = window.location
+  return `${origin}${pathname}${page > 1 ? `?page=${page}` : ''}`
 }
 
 // ── JSON-LD (FR-blog-043 / DEC-blog-28) ─────────────────────────────────────────

@@ -12,7 +12,9 @@ import BlogCategoryNav from '../../components/Blog/BlogCategoryNav'
 import PaginationBar from '../../components/common/PaginationBar'
 import { useBlogPosts } from '../../hooks/useBlogPosts'
 import { useBlogSearch } from '../../hooks/useBlogSearch'
-import axiosInstance from '../../config/axiosInstance'
+import { usePageParam } from '../../hooks/usePageParam'
+import { API_BASE_URL } from '../../config/axiosInstance'
+import { getPagedCanonical } from '../../services/Blog/blogHelpers'
 
 const PAGE_TITLE = 'Tin tức công nghệ & khuyến mãi | Mobivexa'
 const PAGE_SIZE = 12
@@ -24,7 +26,7 @@ const PAGE_SIZE = 12
  */
 export default function BlogListPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const page = Math.max(1, Number(searchParams.get('page')) || 1)
+  const [page, handlePageChange] = usePageParam()
   const q = searchParams.get('q')?.trim() ?? ''
   const isSearch = Boolean(q)
   const [searchInput, setSearchInput] = useState(q)
@@ -57,18 +59,10 @@ export default function BlogListPage() {
     setSearchParams(params)
   }
 
-  const handlePageChange = (next: number) => {
-    const params = new URLSearchParams(searchParams)
-    params.set('page', String(next))
-    setSearchParams(params)
-  }
-
   // Trang tìm kiếm không có 1 URL "chuẩn" cố định (đã noindex) nên không tự tính
   // canonical riêng — để BlogHead fallback `origin + pathname` (KHÔNG kèm `?q=`,
   // RVW-021). Chỉ trang danh sách thường mới tự tính kèm `?page=N`.
-  const canonical = isSearch
-    ? undefined
-    : `${window.location.origin}${window.location.pathname}${page > 1 ? `?page=${page}` : ''}`
+  const canonical = isSearch ? undefined : getPagedCanonical(page)
 
   return (
     <Container sx={{ py: 4 }}>
@@ -77,7 +71,7 @@ export default function BlogListPage() {
         description="Cập nhật tin công nghệ, đánh giá, thủ thuật và tư vấn chọn mua điện thoại từ Mobivexa."
         canonical={canonical}
         robots={isSearch ? 'noindex,follow' : undefined}
-        rssHref={`${axiosInstance.defaults.baseURL}/blog/rss.xml`}
+        rssHref={`${API_BASE_URL}/blog/rss.xml`}
       />
 
       <Typography variant="h4" sx={{ fontWeight: 800, mb: 1 }}>

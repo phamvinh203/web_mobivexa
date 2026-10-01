@@ -5,14 +5,13 @@ import { buildBlogCategoryMenu } from '../services/Blog/blogHelpers'
 
 /**
  * Danh mục blog đang bật + cây menu đã áp quy tắc BR-blog-030 (cha tắt ẩn cả
- * nhánh con). `staleTime` dài vì danh mục ít đổi và dùng lặp lại ở nhiều trang
- * (nav, breadcrumb) — không cần refetch mỗi lần chuyển trang.
+ * nhánh con). Dùng lặp lại ở nhiều trang (nav, breadcrumb) nên cache chung theo
+ * `staleTime` mặc định của queryClient — không refetch mỗi lần chuyển trang.
  */
 export function useBlogCategories() {
   const { data, isPending } = useQuery({
     queryKey: blogKeys.categories,
     queryFn: getBlogCategories,
-    staleTime: 5 * 60 * 1000,
   })
 
   // `data?.categories ?? []` tạo mảng rỗng MỚI mỗi render khi chưa có data — bọc

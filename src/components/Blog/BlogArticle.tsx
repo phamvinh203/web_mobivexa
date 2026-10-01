@@ -11,12 +11,13 @@ import AccordionDetails from '@mui/material/AccordionDetails'
 import ScheduleRoundedIcon from '@mui/icons-material/ScheduleRounded'
 import VisibilityRoundedIcon from '@mui/icons-material/VisibilityRounded'
 import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded'
-import BlogBreadcrumb from './BlogBreadcrumb'
+import PageBreadcrumb from '../common/PageBreadcrumb'
 import BlogToc from './BlogToc'
 import BlogPostGrid from './BlogPostGrid'
 import type { PostPublicDetail } from '../../services/Blog/BlogTypes'
 import { buildTableOfContents, getCategoryBreadcrumbChain } from '../../services/Blog/blogHelpers'
 import { formatDate, formatVND } from '../../utils/format'
+import { productPath } from '../../config/routes'
 
 // Kéo theo DOMPurify (~11KB gzip) — tách khỏi chunk chính, đúng pattern đã có ở
 // Product/ProductDetailPage.tsx (RVW-022: trước đây import tĩnh ở 2 page gọi
@@ -52,7 +53,7 @@ export default function BlogArticle({ post }: BlogArticleProps) {
 
   return (
     <>
-      <BlogBreadcrumb items={breadcrumbItems} />
+      <PageBreadcrumb items={breadcrumbItems} />
 
       <Box sx={{ maxWidth: 760, mx: 'auto' }}>
         {category &&
@@ -150,7 +151,7 @@ export default function BlogArticle({ post }: BlogArticleProps) {
                 <Box
                   key={product.id}
                   component={RouterLink}
-                  to={`/san-pham/${product.slug}`}
+                  to={productPath(product.slug)}
                   sx={{
                     display: 'block',
                     textDecoration: 'none',
