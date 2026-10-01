@@ -22,6 +22,9 @@ import AboutPage from '../pages/About/AboutPage'
 import ContactPage from '../pages/Contact/ContactPage'
 import BlogListPage from '../pages/Blog/BlogListPage'
 import BlogDetailPage from '../pages/Blog/BlogDetailPage'
+import BlogCategoryPage from '../pages/Blog/BlogCategoryPage'
+import BlogTagPage from '../pages/Blog/BlogTagPage'
+import BlogPreviewPage from '../pages/Blog/BlogPreviewPage'
 import NotFoundPage from '../pages/NotFound/NotFoundPage'
 import LoginPage from '../pages/Auth/LoginPage'
 import RegisterPage from '../pages/Auth/RegisterPage'
@@ -41,6 +44,9 @@ export default function AppRouter() {
         <Route path="/gioi-thieu" element={<AboutPage />} />
         <Route path="/lien-he" element={<ContactPage />} />
         <Route path="/tin-tuc" element={<BlogListPage />} />
+        <Route path="/tin-tuc/danh-muc/:categorySlug" element={<BlogCategoryPage />} />
+        <Route path="/tin-tuc/tag/:tagSlug" element={<BlogTagPage />} />
+        <Route path="/tin-tuc/xem-truoc/:token" element={<BlogPreviewPage />} />
         <Route path="/tin-tuc/:slug" element={<BlogDetailPage />} />
 
         {/* Cần đăng nhập — mọi API phía sau đều đi qua middleware authenticate của BE */}

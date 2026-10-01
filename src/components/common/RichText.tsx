@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import Box from '@mui/material/Box'
 import DOMPurify from 'dompurify'
 import { BRAND } from '../../config/brand'
+import { HEADER_HEIGHT } from '../../config/layout'
 
 /**
  * Thẻ cho phép giữ lại — đúng những gì trình soạn thảo bên admin sinh ra, cộng
@@ -16,7 +17,13 @@ const ALLOWED_TAGS = [
   'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'span', 'div',
 ]
 
-const ALLOWED_ATTR = ['href', 'title', 'alt', 'src', 'width', 'height', 'colspan', 'rowspan', 'target', 'rel']
+// 'id' thêm cho bài blog: BlogArticle tự gán id vào H2/H3 để dựng mục lục
+// (FR-blog-031, xem services/Blog/blogHelpers.ts buildTableOfContents). Để
+// trong ALLOWED_ATTR chung rồi THU HẸP lại bằng hook `uponSanitizeAttribute`
+// bên dưới — không thì id lọt vào MỌI thẻ (div/span/img/table...), kể cả ở mô
+// tả sản phẩm (BE không sanitize riêng, DOMPurify FE là lớp phòng thủ XSS DUY
+// NHẤT ở đó) — mở cửa DOM-clobbering ngoài ý muốn (RVW-023/BUG-blog-fe-02).
+const ALLOWED_ATTR = ['href', 'title', 'alt', 'src', 'width', 'height', 'colspan', 'rowspan', 'target', 'rel', 'id']
 
 /**
  * Link RA NGOÀI thì mở tab mới và cắt window.opener. Chỉ http(s) — neo trong
@@ -32,6 +39,19 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   if (href && /^https?:\/\//i.test(href)) {
     node.setAttribute('target', '_blank')
     node.setAttribute('rel', 'noopener noreferrer nofollow')
+  }
+})
+
+/**
+ * Thu hẹp `id` (RVW-023/BUG-blog-fe-02): chỉ H2/H3 mang đúng khuôn
+ * `toc-heading-N` (do `buildTableOfContents` sinh) mới được giữ `id`; mọi thẻ
+ * khác — kể cả H2/H3 với id tuỳ ý admin gõ tay — bị xoá `id`, giống hệt hành
+ * vi TRƯỚC khi có tính năng mục lục blog.
+ */
+DOMPurify.addHook('uponSanitizeAttribute', (node, data) => {
+  if (data.attrName !== 'id') return
+  if (!['H2', 'H3'].includes(node.tagName) || !/^toc-heading-\d+$/.test(data.attrValue)) {
+    data.keepAttr = false
   }
 })
 
@@ -64,6 +84,8 @@ export default function RichText({ html }: RichTextProps) {
         '& > *:first-of-type': { mt: 0 },
         '& > *:last-child': { mb: 0 },
         '& h1, & h2, & h3, & h4': { color: 'text.primary', fontWeight: 800, mt: 3, mb: 1.5, lineHeight: 1.3 },
+        // Header sticky che mất heading khi bấm mục lục blog nhảy tới #id — chừa khoảng trống bằng scroll-margin (RVW-023).
+        '& h2, & h3': { scrollMarginTop: HEADER_HEIGHT + 16 },
         '& h1': { fontSize: 26 },
         '& h2': { fontSize: 22 },
         '& h3': { fontSize: 18 },

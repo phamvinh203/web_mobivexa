@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /tin-tuc/xem-truoc/
+
+# TODO(devops, ADR-blog-004): thay bằng domain production thật khi triển khai.
+Sitemap: https://mobivexa.vn/api/blog/sitemap.xml
