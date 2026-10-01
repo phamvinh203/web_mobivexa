@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Dialog from '@mui/material/Dialog'
@@ -11,20 +11,24 @@ import Paper from '@mui/material/Paper'
 import Alert from '@mui/material/Alert'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
+import TextField from '@mui/material/TextField'
+import CircularProgress from '@mui/material/CircularProgress'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { useTheme } from '@mui/material/styles'
 import { alpha } from '@mui/material/styles'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import RestartAltRoundedIcon from '@mui/icons-material/RestartAltRounded'
 import SupportAgentRoundedIcon from '@mui/icons-material/SupportAgentRounded'
-import LocalPhoneRoundedIcon from '@mui/icons-material/LocalPhoneRounded'
-import ForumRoundedIcon from '@mui/icons-material/ForumRounded'
+import SendRoundedIcon from '@mui/icons-material/SendRounded'
 import ChatComposer from './ChatComposer'
 import MessageBubble from './MessageBubble'
 import ChatTypingIndicator from './ChatTypingIndicator'
 import QuickReplies from './QuickReplies'
 import { BRAND } from '../../config/brand'
 import type { ChatEntry } from '../../hooks/useChat'
+import type { SupportChatController } from '../../hooks/useSupportChat'
+import { getStoredUser } from '../../utils/auth'
+import type { SupportMessageDto } from '../../services/support.api'
 
 interface ChatPanelProps {
   entries: ChatEntry[]
@@ -37,14 +41,17 @@ interface ChatPanelProps {
   onRetry: () => void
   onClose: () => void
   onNewConversation: () => void
+  /** Live chat "Kết nối nhân viên" — state nằm ở ChatWidget nên sống qua đóng/mở khung. */
+  staffOpen: boolean
+  onStaffOpenChange: (open: boolean) => void
+  support: SupportChatController
 }
 
 /**
- * Thông tin liên hệ nhân viên. CHƯA có số thật — giữ placeholder ghi chú rõ để
- * chủ dự án chỉ việc thay chuỗi, không phải mò lại component.
+ * Hotline dự phòng khi ngoài giờ hỗ trợ. CHƯA có số thật — giữ placeholder ghi
+ * chú rõ để chủ dự án chỉ việc thay chuỗi, không phải mò lại component.
  */
 const STAFF_HOTLINE = '1900 xxxx (số sẽ được cập nhật)'
-const STAFF_ZALO = 'Zalo OA "Mobivexa" (đang chờ kích hoạt)'
 
 export default function ChatPanel({
   entries,
@@ -55,11 +62,13 @@ export default function ChatPanel({
   onRetry,
   onClose,
   onNewConversation,
+  staffOpen,
+  onStaffOpenChange,
+  support,
 }: ChatPanelProps) {
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'))
   const threadRef = useRef<HTMLDivElement>(null)
-  const [staffDialogOpen, setStaffDialogOpen] = useState(false)
 
   // Bám đáy sau mỗi delta/bong bóng mới — khung cao 560px thì vài lượt là câu
   // trả lời mới nằm ngoài tầm nhìn. isSending đổi nhanh khi stream, đủ để kéo.
@@ -244,7 +253,7 @@ export default function ChatPanel({
           fullWidth
           color="inherit"
           startIcon={<SupportAgentRoundedIcon sx={{ fontSize: 16 }} />}
-          onClick={() => setStaffDialogOpen(true)}
+          onClick={() => onStaffOpenChange(true)}
           sx={{ justifyContent: 'flex-start', fontSize: 12, color: 'text.secondary', py: 0.5, minHeight: 0 }}
         >
           Cần người hỗ trợ trực tiếp? Kết nối nhân viên
@@ -259,69 +268,215 @@ export default function ChatPanel({
         autoFocus={!isMobile}
       />
 
-      <Dialog open={staffDialogOpen} onClose={() => setStaffDialogOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>Kết nối nhân viên</DialogTitle>
-        <DialogContent dividers>
-          <DialogContentText component="div" sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-              <Box
-                aria-hidden
-                sx={{
-                  width: 40,
-                  height: 40,
-                  flexShrink: 0,
-                  display: 'grid',
-                  placeItems: 'center',
-                  borderRadius: 2,
-                  bgcolor: alpha(BRAND.teal, 0.1),
-                  color: BRAND.teal,
-                }}
-              >
-                <LocalPhoneRoundedIcon />
-              </Box>
-              <Box>
-                <Typography variant="subtitle2" component="div">
-                  Hotline
-                </Typography>
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                  {STAFF_HOTLINE}
-                </Typography>
-              </Box>
-            </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-              <Box
-                aria-hidden
-                sx={{
-                  width: 40,
-                  height: 40,
-                  flexShrink: 0,
-                  display: 'grid',
-                  placeItems: 'center',
-                  borderRadius: 2,
-                  bgcolor: alpha(BRAND.teal, 0.1),
-                  color: BRAND.teal,
-                }}
-              >
-                <ForumRoundedIcon />
-              </Box>
-              <Box>
-                <Typography variant="subtitle2" component="div">
-                  Zalo
-                </Typography>
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                  {STAFF_ZALO}
-                </Typography>
-              </Box>
-            </Box>
-            <Typography variant="caption" sx={{ color: 'text.disabled' }}>
-              Giờ làm việc: 8:00 – 21:00 hằng ngày. Số liên hệ thật sẽ được cập nhật khi có thông tin chính thức.
-            </Typography>
-          </DialogContentText>
+      <Dialog open={staffOpen} onClose={() => onStaffOpenChange(false)} fullWidth maxWidth="xs">
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <SupportAgentRoundedIcon sx={{ color: BRAND.teal, fontSize: 22 }} />
+          Kết nối nhân viên
+        </DialogTitle>
+        <DialogContent dividers sx={{ p: 0 }}>
+          <StaffLiveChat support={support} />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setStaffDialogOpen(false)}>Đóng</Button>
+          <Button onClick={() => onStaffOpenChange(false)}>Đóng</Button>
         </DialogActions>
       </Dialog>
     </Paper>
+  )
+}
+
+/**
+ * Live chat "Kết nối nhân viên" thật: chưa có phiên → form tạo ticket vào queue;
+ * đã có phiên → khung trò chuyện poll 5s (hook ở ChatWidget giữ state qua đóng/mở).
+ * Tách thành component con để state TextField không re-render khung chatbot chính.
+ */
+function StaffLiveChat({ support }: { support: SupportChatController }) {
+  const currentUser = useMemo(() => getStoredUser(), [support.ticket?.id])
+  const [name, setName] = useState('')
+  const [text, setText] = useState('')
+  const threadRef = useRef<HTMLDivElement>(null)
+  const ticket = support.ticket
+
+  // Bám đáy khi tin mới về (poll 5s) hoặc khách gõ gửi.
+  useEffect(() => {
+    const thread = threadRef.current
+    if (thread) thread.scrollTop = thread.scrollHeight
+  }, [ticket?.messages.length])
+
+  const submitCreate = async () => {
+    const ok = await support.create(currentUser?.fullName ?? name, text)
+    if (ok) setText('')
+  }
+
+  const submitSend = async () => {
+    const ok = await support.send(text)
+    if (ok) setText('')
+  }
+
+  // ─── Chưa có phiên: form tạo yêu cầu ───
+  if (!ticket) {
+    return (
+      <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <DialogContentText variant="body2">
+          Mô tả nhanh nhu cầu của bạn — yêu cầu vào ngay hàng đợi của nhân viên, câu trả lời hiện tại chỗ khi staff tiếp nhận.
+        </DialogContentText>
+        {!currentUser && (
+          <TextField
+            label="Tên của bạn"
+            size="small"
+            fullWidth
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            slotProps={{ htmlInput: { maxLength: 60 } }}
+          />
+        )}
+        <TextField
+          label="Bạn cần hỗ trợ gì?"
+          size="small"
+          fullWidth
+          multiline
+          minRows={3}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          slotProps={{ htmlInput: { maxLength: 2000 } }}
+        />
+        {support.error && <Alert severity="error" sx={{ borderRadius: 2 }}>{support.error}</Alert>}
+        <Button
+          variant="contained"
+          onClick={submitCreate}
+          disabled={support.isCreating || text.trim() === '' || (!currentUser && name.trim() === '')}
+          startIcon={support.isCreating ? <CircularProgress size={16} color="inherit" /> : <SendRoundedIcon />}
+          sx={{ bgcolor: BRAND.teal, '&:hover': { bgcolor: BRAND.tealHover }, alignSelf: 'flex-end' }}
+        >
+          Gửi yêu cầu
+        </Button>
+        <Typography variant="caption" sx={{ color: 'text.disabled' }}>
+          Giờ hỗ trợ: 8:00 – 21:00 hằng ngày. Ngoài giờ, hotline {STAFF_HOTLINE} vẫn nhận yêu cầu.
+        </Typography>
+      </Box>
+    )
+  }
+
+  // ─── Đã có phiên: status + hội thoại + composer ───
+  const isClosed = ticket.status === 'CLOSED'
+  const isWaiting = ticket.status === 'OPEN'
+
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: 420 }}>
+      {/* Trạng thái phiên — staff nhận/sau nhận/đóng đều hiện rõ cho khách */}
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1,
+          px: 2,
+          py: 1,
+          borderBottom: '1px solid',
+          borderColor: 'divider',
+          bgcolor: alpha(BRAND.teal, isClosed ? 0.04 : 0.08),
+        }}
+      >
+        {isWaiting && <CircularProgress size={14} sx={{ color: BRAND.teal }} />}
+        <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+          {isWaiting && 'Đang tìm nhân viên hỗ trợ — yêu cầu của bạn đã vào hàng đợi'}
+          {ticket.status === 'IN_PROGRESS' && `Nhân viên ${ticket.claimedByName ?? 'Mobivexa'} đang hỗ trợ bạn`}
+          {isClosed && 'Phiên hỗ trợ đã kết thúc'}
+        </Typography>
+      </Box>
+
+      <Box
+        ref={threadRef}
+        role="log"
+        aria-live="polite"
+        sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 1.5, py: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }}
+      >
+        {ticket.messages.map((message) => (
+          <SupportBubble key={message.id} message={message} />
+        ))}
+        {isWaiting && (
+          <ChatTypingIndicator />
+        )}
+      </Box>
+
+      {support.error && (
+        <Alert severity="error" sx={{ mx: 1.5, my: 0.5, borderRadius: 2 }}>
+          {support.error}
+        </Alert>
+      )}
+
+      <Box sx={{ p: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
+        {isClosed ? (
+          <Button fullWidth onClick={support.startNew}>
+            Bắt đầu yêu cầu hỗ trợ mới
+          </Button>
+        ) : (
+          <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-end' }}>
+            <TextField
+              placeholder="Nhắn tin cho nhân viên…"
+              size="small"
+              fullWidth
+              multiline
+              maxRows={4}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  if (text.trim() !== '' && !support.isSending) submitSend()
+                }
+              }}
+              slotProps={{ htmlInput: { maxLength: 2000 } }}
+            />
+            <IconButton
+              aria-label="Gửi tin nhắn"
+              onClick={submitSend}
+              disabled={support.isSending || text.trim() === ''}
+              sx={{ bgcolor: BRAND.teal, color: BRAND.ink, '&:hover': { bgcolor: BRAND.tealHover }, '&.Mui-disabled': { bgcolor: 'grey.200' } }}
+            >
+              <SendRoundedIcon fontSize="small" />
+            </IconButton>
+          </Box>
+        )}
+      </Box>
+    </Box>
+  )
+}
+
+/** Bong bóng hội thoại support: khách phải, staff trái kèm tên, system giữa. */
+function SupportBubble({ message }: { message: SupportMessageDto }) {
+  if (message.sender === 'SYSTEM') {
+    return (
+      <Typography align="center" variant="caption" sx={{ color: 'text.disabled', px: 2 }}>
+        {message.content}
+      </Typography>
+    )
+  }
+
+  const isCustomer = message.sender === 'CUSTOMER'
+  return (
+    <Box sx={{ display: 'flex', justifyContent: isCustomer ? 'flex-end' : 'flex-start' }}>
+      <Box
+        sx={{
+          maxWidth: '85%',
+          px: 1.25,
+          py: 0.75,
+          borderRadius: 2,
+          borderBottomRightRadius: isCustomer ? 0.5 : 2,
+          borderBottomLeftRadius: isCustomer ? 2 : 0.5,
+          bgcolor: isCustomer ? alpha(BRAND.teal, 0.14) : 'grey.100',
+        }}
+      >
+        {!isCustomer && (
+          <Typography variant="caption" sx={{ display: 'block', color: BRAND.teal, fontWeight: 700 }}>
+            {message.senderName}
+          </Typography>
+        )}
+        <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+          {message.content}
+        </Typography>
+        <Typography variant="caption" sx={{ display: 'block', textAlign: 'right', color: 'text.disabled' }}>
+          {new Date(message.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+        </Typography>
+      </Box>
+    </Box>
   )
 }

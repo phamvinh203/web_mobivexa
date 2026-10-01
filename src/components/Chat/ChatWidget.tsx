@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import Box from '@mui/material/Box'
 import Fab from '@mui/material/Fab'
 import Grow from '@mui/material/Grow'
@@ -9,6 +9,7 @@ import { useTheme } from '@mui/material/styles'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import SupportAgentRoundedIcon from '@mui/icons-material/SupportAgentRounded'
 import { useChat } from '../../hooks/useChat'
+import { useSupportChat } from '../../hooks/useSupportChat'
 import { useCompareBarVisible } from '../../hooks/useCompareBarVisible'
 import { BRAND } from '../../config/brand'
 
@@ -50,6 +51,8 @@ export default function ChatWidget() {
     retry,
     startNewConversation,
   } = useChat()
+  const [staffOpen, setStaffOpen] = useState(false)
+  const support = useSupportChat(staffOpen)
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'))
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
@@ -106,6 +109,9 @@ export default function ChatWidget() {
               onRetry={retry}
               onClose={close}
               onNewConversation={startNewConversation}
+              staffOpen={staffOpen}
+              onStaffOpenChange={setStaffOpen}
+              support={support}
             />
           </Suspense>
         </Box>
@@ -118,7 +124,7 @@ export default function ChatWidget() {
           <Badge
             color="error"
             variant="dot"
-            invisible={!hasUnread || isOpen}
+            invisible={!(hasUnread || support.hasUnread) || isOpen}
             // Chấm chưa đọc phải nổi trên nền teal của FAB.
             sx={{ '& .MuiBadge-badge': { top: 6, right: 6, boxShadow: '0 0 0 2px #fff' } }}
           >
