@@ -38,7 +38,7 @@ export default function OrderHistoryPage() {
 
   return (
     <AccountLayout title="Đơn hàng" description="Theo dõi trạng thái các đơn bạn đã đặt.">
-      {isPending && <Loading fullScreen={false} label="Đang tải đơn hàng..." />}
+      {isPending && <Loading label="Đang tải đơn hàng..." />}
 
       {isError && <QueryErrorAlert message="Không tải được danh sách đơn hàng." onRetry={() => refetch()} />}
 

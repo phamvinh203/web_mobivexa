@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
-import { toast } from 'react-toastify'
+import { NavLink } from 'react-router-dom'
 import Box from '@mui/material/Box'
 import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
@@ -8,6 +7,7 @@ import Avatar from '@mui/material/Avatar'
 import Divider from '@mui/material/Divider'
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded'
 import { useAuth } from '../../context/AuthContext'
+import { useLogout } from '../../hooks/useLogout'
 import { ACCOUNT_NAV_ITEMS } from '../../config/accountNav'
 import { BRAND } from '../../config/brand'
 
@@ -26,15 +26,8 @@ interface AccountLayoutProps {
 }
 
 export default function AccountLayout({ title, description, children }: AccountLayoutProps) {
-  const navigate = useNavigate()
-  const { user, signOut } = useAuth()
-
-  // Cùng luồng với nút Đăng xuất trên Header — đừng để 2 chỗ hành xử khác nhau
-  const handleLogout = () => {
-    signOut()
-    toast.success('Đã đăng xuất')
-    navigate('/login', { replace: true })
-  }
+  const { user } = useAuth()
+  const logout = useLogout()
 
   return (
     <Container sx={{ py: { xs: 3, md: 5 } }}>
@@ -124,7 +117,7 @@ export default function AccountLayout({ title, description, children }: AccountL
           <Box
             component="button"
             type="button"
-            onClick={handleLogout}
+            onClick={logout}
             sx={{
               display: 'flex',
               alignItems: 'center',

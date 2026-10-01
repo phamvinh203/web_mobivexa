@@ -4,8 +4,6 @@ import { toast } from 'react-toastify'
 import Box from '@mui/material/Box'
 import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
-import Breadcrumbs from '@mui/material/Breadcrumbs'
-import Link from '@mui/material/Link'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
 import Divider from '@mui/material/Divider'
@@ -16,6 +14,7 @@ import CancelRoundedIcon from '@mui/icons-material/CancelRounded'
 import OrderItemRow from '../../components/Order/OrderItemRow'
 import SummaryRow from '../../components/common/SummaryRow'
 import Loading from '../../components/common/Loading'
+import PageBreadcrumb from '../../components/common/PageBreadcrumb'
 import QueryErrorAlert from '../../components/common/QueryErrorAlert'
 import { cancelOrder, getMyOrder, orderKeys } from '../../services/Order/OrderService'
 import {
@@ -28,7 +27,7 @@ import {
   orderStepIndex,
 } from '../../config/orderStatus'
 import { toastApiError } from '../../utils/apiError'
-import { formatDate, formatVND } from '../../utils/format'
+import { formatAddress, formatDate, formatShippingFee, formatVND } from '../../utils/format'
 import { BRAND } from '../../config/brand'
 
 export default function OrderDetailPage() {
@@ -57,7 +56,7 @@ export default function OrderDetailPage() {
   })
 
   if (isPending) {
-    return <Loading fullScreen={false} label="Đang tải đơn hàng..." />
+    return <Loading label="Đang tải đơn hàng..." />
   }
 
   if (isError || !data) {
@@ -77,24 +76,22 @@ export default function OrderDetailPage() {
   const status = ORDER_STATUS_CONFIG[order.status]
   const payment = PAYMENT_STATUS_CONFIG[order.paymentStatus]
   const isCancelled = order.status === 'CANCELLED'
-  const shippingAddress = [
-    order.shippingDetail,
-    order.shippingWard,
-    order.shippingDistrict,
-    order.shippingProvince,
-  ].join(', ')
+  const shippingAddress = formatAddress({
+    streetDetail: order.shippingDetail,
+    ward: order.shippingWard,
+    district: order.shippingDistrict,
+    province: order.shippingProvince,
+  })
 
   return (
     <Container sx={{ py: 4 }}>
-      <Breadcrumbs sx={{ mb: 2 }}>
-        <Link component={RouterLink} to="/" underline="hover" color="inherit">
-          Trang chủ
-        </Link>
-        <Link component={RouterLink} to="/tai-khoan/don-hang" underline="hover" color="inherit">
-          Đơn hàng của tôi
-        </Link>
-        <Typography color="text.primary">#{order.orderCode}</Typography>
-      </Breadcrumbs>
+      <PageBreadcrumb
+        items={[
+          { label: 'Trang chủ', to: '/' },
+          { label: 'Đơn hàng của tôi', to: '/tai-khoan/don-hang' },
+          { label: `#${order.orderCode}` },
+        ]}
+      />
 
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', mb: 3 }}>
         <Typography variant="h4" sx={{ fontWeight: 800 }}>
@@ -189,10 +186,7 @@ export default function OrderDetailPage() {
           <Divider sx={{ my: 2 }} />
 
           <SummaryRow label="Tạm tính" value={formatVND(order.subtotal)} />
-          <SummaryRow
-            label="Phí vận chuyển"
-            value={Number(order.shippingFee) === 0 ? 'Miễn phí' : formatVND(order.shippingFee)}
-          />
+          <SummaryRow label="Phí vận chuyển" value={formatShippingFee(order.shippingFee)} />
 
           {/* couponCode là snapshot lúc đặt — mã có bị xoá sau đó thì đơn cũ vẫn đọc được */}
           {Number(order.discount) > 0 && (

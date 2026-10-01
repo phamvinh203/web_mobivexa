@@ -5,18 +5,15 @@ import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
-import Alert from '@mui/material/Alert'
 import AddRoundedIcon from '@mui/icons-material/AddRounded'
 import AddressFormDialog from './AddressFormDialog'
 import Loading from '../common/Loading'
+import QueryErrorAlert from '../common/QueryErrorAlert'
 import { deleteAddress, getAddresses, setDefaultAddress, userKeys } from '../../services/User/UserService'
 import type { Address } from '../../services/User/UserTypes'
 import { toastApiError } from '../../utils/apiError'
+import { formatAddress } from '../../utils/format'
 import { BRAND } from '../../config/brand'
-
-function formatAddress(address: Address): string {
-  return [address.streetDetail, address.ward, address.district, address.province].join(', ')
-}
 
 export default function AddressBook() {
   const queryClient = useQueryClient()
@@ -84,20 +81,9 @@ export default function AddressBook() {
         </Button>
       </Box>
 
-      {isPending && <Loading fullScreen={false} label="Đang tải sổ địa chỉ..." />}
+      {isPending && <Loading label="Đang tải sổ địa chỉ..." />}
 
-      {isError && (
-        <Alert
-          severity="error"
-          action={
-            <Button color="inherit" size="small" onClick={() => refetch()}>
-              Thử lại
-            </Button>
-          }
-        >
-          Không tải được sổ địa chỉ.
-        </Alert>
-      )}
+      {isError && <QueryErrorAlert message="Không tải được sổ địa chỉ." onRetry={() => refetch()} />}
 
       {!isPending && !isError && addresses.length === 0 && (
         <Box

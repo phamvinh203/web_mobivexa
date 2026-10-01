@@ -70,21 +70,21 @@ export default function RegisterPage() {
           label="Họ và tên"
           fullWidth
           autoFocus
-          {...register('fullName', { validate: (v) => validateFullName(v) ?? true })}
+          {...register('fullName', { validate: validateFullName })}
           error={Boolean(errors.fullName)}
           helperText={errors.fullName?.message}
         />
         <TextField
           label="Email"
           fullWidth
-          {...register('email', { validate: (v) => validateEmail(v) ?? true })}
+          {...register('email', { validate: validateEmail })}
           error={Boolean(errors.email)}
           helperText={errors.email?.message}
         />
         <PasswordField
           label="Mật khẩu"
           fullWidth
-          {...register('password', { validate: (v) => validatePassword(v) ?? true })}
+          {...register('password', { validate: validatePassword })}
           error={Boolean(errors.password)}
           helperText={errors.password?.message}
         />
@@ -92,7 +92,7 @@ export default function RegisterPage() {
           label="Nhập lại mật khẩu"
           fullWidth
           {...register('confirmPassword', {
-            validate: (v) => validateConfirmPassword(password, v) ?? true,
+            validate: (v) => validateConfirmPassword(password, v),
           })}
           error={Boolean(errors.confirmPassword)}
           helperText={errors.confirmPassword?.message}

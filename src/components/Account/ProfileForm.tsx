@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import type { ChangeEvent } from 'react'
 import { useForm } from 'react-hook-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -8,7 +8,6 @@ import Typography from '@mui/material/Typography'
 import TextField from '@mui/material/TextField'
 import Button from '@mui/material/Button'
 import Avatar from '@mui/material/Avatar'
-import Alert from '@mui/material/Alert'
 import IconButton from '@mui/material/IconButton'
 import PhotoCameraRoundedIcon from '@mui/icons-material/PhotoCameraRounded'
 import { getProfile, updateProfile, uploadAvatar, userKeys } from '../../services/User/UserService'
@@ -18,6 +17,7 @@ import { toastApiError } from '../../utils/apiError'
 import { ALLOWED_IMAGE_ACCEPT, validateImageFile } from '../../utils/imageUpload'
 import { validateFullName, validatePhone } from '../../utils/validators'
 import Loading from '../common/Loading'
+import QueryErrorAlert from '../common/QueryErrorAlert'
 import { BRAND } from '../../config/brand'
 
 interface ProfileFormValues {
@@ -39,14 +39,12 @@ export default function ProfileForm() {
   const {
     register,
     handleSubmit,
-    reset,
     formState: { errors, isDirty },
-  } = useForm<ProfileFormValues>({ defaultValues: { fullName: '', phone: '' } })
-
-  // Query trả về sau khi form đã mount -> nạp giá trị thật vào form
-  useEffect(() => {
-    if (user) reset({ fullName: user.fullName, phone: user.phone ?? '' })
-  }, [user, reset])
+  } = useForm<ProfileFormValues>({
+    defaultValues: { fullName: '', phone: '' },
+    // Query trả về sau khi form đã mount -> RHF tự nạp giá trị thật vào form
+    values: user && { fullName: user.fullName, phone: user.phone ?? '' },
+  })
 
   const profileMutation = useMutation({
     mutationFn: updateProfile,
@@ -94,22 +92,11 @@ export default function ProfileForm() {
   }
 
   if (isPending) {
-    return <Loading fullScreen={false} label="Đang tải thông tin tài khoản..." />
+    return <Loading label="Đang tải thông tin tài khoản..." />
   }
 
   if (isError || !user) {
-    return (
-      <Alert
-        severity="error"
-        action={
-          <Button color="inherit" size="small" onClick={() => refetch()}>
-            Thử lại
-          </Button>
-        }
-      >
-        Không tải được thông tin tài khoản.
-      </Alert>
-    )
+    return <QueryErrorAlert message="Không tải được thông tin tài khoản." onRetry={() => refetch()} />
   }
 
   return (
@@ -161,14 +148,14 @@ export default function ProfileForm() {
         <TextField
           label="Họ và tên"
           fullWidth
-          {...register('fullName', { validate: (v) => validateFullName(v) ?? true })}
+          {...register('fullName', { validate: validateFullName })}
           error={Boolean(errors.fullName)}
           helperText={errors.fullName?.message}
         />
         <TextField
           label="Số điện thoại"
           fullWidth
-          {...register('phone', { validate: (v) => (v.trim() ? validatePhone(v) ?? true : true) })}
+          {...register('phone', { validate: (v) => (v.trim() ? validatePhone(v) : true) })}
           error={Boolean(errors.phone)}
           helperText={errors.phone?.message ?? 'Có thể bỏ trống'}
         />

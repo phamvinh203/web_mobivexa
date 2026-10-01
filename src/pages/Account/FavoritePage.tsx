@@ -27,7 +27,7 @@ export default function FavoritePage() {
   if (isPending) {
     return (
       <AccountLayout title="Sản phẩm yêu thích" description="Những sản phẩm bạn đã lưu lại để xem sau.">
-        <Loading fullScreen={false} label="Đang tải danh sách yêu thích..." />
+        <Loading label="Đang tải danh sách yêu thích..." />
       </AccountLayout>
     )
   }

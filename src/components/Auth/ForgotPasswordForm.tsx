@@ -29,7 +29,7 @@ export default function ForgotPasswordForm({ onSubmit }: ForgotPasswordFormProps
         label="Email"
         fullWidth
         autoFocus
-        {...register('email', { validate: (v) => validateEmail(v) ?? true })}
+        {...register('email', { validate: validateEmail })}
         error={Boolean(errors.email)}
         helperText={errors.email?.message}
       />

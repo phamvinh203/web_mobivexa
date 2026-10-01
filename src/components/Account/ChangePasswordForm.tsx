@@ -56,14 +56,14 @@ export default function ChangePasswordForm() {
       <PasswordField
         label="Mật khẩu hiện tại"
         fullWidth
-        {...register('currentPassword', { validate: (v) => validateLoginPassword(v) ?? true })}
+        {...register('currentPassword', { validate: validateLoginPassword })}
         error={Boolean(errors.currentPassword)}
         helperText={errors.currentPassword?.message}
       />
       <PasswordField
         label="Mật khẩu mới"
         fullWidth
-        {...register('newPassword', { validate: (v) => validatePassword(v) ?? true })}
+        {...register('newPassword', { validate: validatePassword })}
         error={Boolean(errors.newPassword)}
         helperText={errors.newPassword?.message}
       />
@@ -71,7 +71,7 @@ export default function ChangePasswordForm() {
         label="Nhập lại mật khẩu mới"
         fullWidth
         {...register('confirmPassword', {
-          validate: (v) => validateConfirmPassword(newPassword, v) ?? true,
+          validate: (v) => validateConfirmPassword(newPassword, v),
         })}
         error={Boolean(errors.confirmPassword)}
         helperText={errors.confirmPassword?.message}

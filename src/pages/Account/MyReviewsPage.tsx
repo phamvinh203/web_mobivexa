@@ -26,6 +26,7 @@ import type { MyReview, PendingReviewItem } from '../../services/Review/ReviewTy
 import { cloudinaryThumb, getVariantImageUrl } from '../../services/Product/productHelpers'
 import { toastApiError } from '../../utils/apiError'
 import { formatDate, formatVND } from '../../utils/format'
+import { productPath } from '../../config/routes'
 
 const PAGE_SIZE = 10
 
@@ -62,7 +63,7 @@ export default function MyReviewsPage() {
   if (isLoading) {
     return (
       <AccountLayout title="Đánh giá" description="Đánh giá sản phẩm đã nhận và quản lý nhận xét của bạn.">
-        <Loading fullScreen={false} label="Đang tải đánh giá..." />
+        <Loading label="Đang tải đánh giá..." />
       </AccountLayout>
     )
   }
@@ -144,7 +145,7 @@ export default function MyReviewsPage() {
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography
                 component={RouterLink}
-                to={`/san-pham/${review.product.slug}`}
+                to={productPath(review.product.slug)}
                 sx={{ fontWeight: 600, textDecoration: 'none', color: 'text.primary', '&:hover': { color: 'primary.main' } }}
               >
                 {review.product.name}
