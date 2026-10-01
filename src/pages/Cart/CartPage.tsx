@@ -50,7 +50,7 @@ export default function CartPage() {
   })
 
   if (isPending) {
-    return <Loading fullScreen={false} label="Đang tải giỏ hàng..." />
+    return <Loading label="Đang tải giỏ hàng..." />
   }
 
   if (isError) {

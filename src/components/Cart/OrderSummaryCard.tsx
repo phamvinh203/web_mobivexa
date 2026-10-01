@@ -4,7 +4,7 @@ import Typography from '@mui/material/Typography'
 import Button from '@mui/material/Button'
 import Divider from '@mui/material/Divider'
 import SummaryRow from '../common/SummaryRow'
-import { formatVND } from '../../utils/format'
+import { formatShippingFee, formatVND } from '../../utils/format'
 import { BRAND } from '../../config/brand'
 
 interface OrderSummaryCardProps {
@@ -35,14 +35,8 @@ export default function OrderSummaryCard({
     <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 3, p: 3, bgcolor: BRAND.paper }}>
       <Typography sx={{ fontWeight: 800, mb: 2 }}>Tóm tắt đơn hàng</Typography>
 
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-        <Typography sx={{ color: 'text.secondary' }}>Tạm tính</Typography>
-        <Typography sx={{ fontWeight: 600 }}>{formatVND(subtotal)}</Typography>
-      </Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-        <Typography sx={{ color: 'text.secondary' }}>Phí vận chuyển</Typography>
-        <Typography sx={{ fontWeight: 600 }}>{shippingFee === 0 ? 'Miễn phí' : formatVND(shippingFee)}</Typography>
-      </Box>
+      <SummaryRow label="Tạm tính" value={formatVND(subtotal)} />
+      <SummaryRow label="Phí vận chuyển" value={formatShippingFee(shippingFee)} />
 
       {children}
 

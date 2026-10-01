@@ -27,6 +27,7 @@ import { useCart } from '../../hooks/useCart'
 import { useCouponPreview } from '../../hooks/useCoupons'
 import { couponKeys } from '../../services/Coupon/CouponService'
 import { toastApiError } from '../../utils/apiError'
+import { formatAddress } from '../../utils/format'
 import { BRAND } from '../../config/brand'
 
 /**
@@ -103,7 +104,7 @@ export default function CheckoutPage() {
   }
 
   if (cartPending || addressQuery.isPending) {
-    return <Loading fullScreen={false} label="Đang chuẩn bị thanh toán..." />
+    return <Loading label="Đang chuẩn bị thanh toán..." />
   }
 
   if (cartError || addressQuery.isError) {
@@ -176,7 +177,7 @@ export default function CheckoutPage() {
                             )}
                           </Box>
                           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                            {[address.streetDetail, address.ward, address.district, address.province].join(', ')}
+                            {formatAddress(address)}
                           </Typography>
                         </Box>
                       }
@@ -193,30 +194,30 @@ export default function CheckoutPage() {
               {PAYMENT_METHODS.map((value) => {
                 const Icon = PAYMENT_METHOD_ICON[value]
                 return (
-                <Box
-                  key={value}
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    border: '1px solid',
-                    borderColor: value === paymentMethod ? BRAND.teal : 'divider',
-                    borderRadius: 2,
-                    px: 1.5,
-                    mb: 1.5,
-                  }}
-                >
-                  <FormControlLabel
-                    value={value}
-                    control={<Radio />}
-                    sx={{ flex: 1, py: 0.5 }}
-                    label={
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <Icon sx={{ color: BRAND.teal, fontSize: 22 }} />
-                        <Typography>{PAYMENT_METHOD_LABEL[value]}</Typography>
-                      </Box>
-                    }
-                  />
-                </Box>
+                  <Box
+                    key={value}
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      border: '1px solid',
+                      borderColor: value === paymentMethod ? BRAND.teal : 'divider',
+                      borderRadius: 2,
+                      px: 1.5,
+                      mb: 1.5,
+                    }}
+                  >
+                    <FormControlLabel
+                      value={value}
+                      control={<Radio />}
+                      sx={{ flex: 1, py: 0.5 }}
+                      label={
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                          <Icon sx={{ color: BRAND.teal, fontSize: 22 }} />
+                          <Typography>{PAYMENT_METHOD_LABEL[value]}</Typography>
+                        </Box>
+                      }
+                    />
+                  </Box>
                 )
               })}
             </RadioGroup>

@@ -93,7 +93,7 @@ export default function PaymentPage() {
   }, [isPaid, navigate, orderId, queryClient])
 
   if (infoQuery.isPending) {
-    return <Loading fullScreen={false} label="Đang tải thông tin thanh toán..." />
+    return <Loading label="Đang tải thông tin thanh toán..." />
   }
 
   if (infoQuery.isError || !infoQuery.data) {

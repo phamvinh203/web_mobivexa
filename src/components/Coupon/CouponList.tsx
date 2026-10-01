@@ -30,7 +30,7 @@ export default function CouponList({ highlightedCode, renderAction }: CouponList
 
   // minHeight 240 thay vì 40vh mặc định — CouponList cũng nằm trong CouponPickerDialog ở trang thanh toán
   if (isPending) {
-    return <Loading fullScreen={false} minHeight={240} label="Đang tải mã giảm giá..." />
+    return <Loading minHeight={240} label="Đang tải mã giảm giá..." />
   }
 
   if (data.coupons.length === 0) {
