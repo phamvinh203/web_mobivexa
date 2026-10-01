@@ -19,8 +19,8 @@ const PAGE_SIZE = 12
 
 /**
  * `/tin-tuc` — danh sách công khai (FR-blog-030) + tìm kiếm `?q=` (FR-blog-034,
- * api-contract.md Mục 9 bảng URL/SEO). Trang chủ `BlogSection.tsx` KHÔNG dùng
- * component này — xem dev-notes.md Frontend để biết cách nối API thật.
+ * api-contract.md Mục 9 bảng URL/SEO). Trang chủ (`BlogSection`) tự gọi
+ * `useBlogPosts({ limit: 3 })`, không dùng component này.
  */
 export default function BlogListPage() {
   const [searchParams, setSearchParams] = useSearchParams()

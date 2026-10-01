@@ -13,9 +13,8 @@ interface BlogPostCardProps {
 }
 
 /**
- * Card cho dữ liệu blog THẬT từ API — khác `./PostCard.tsx` (dữ liệu giả
- * `src/mocks/posts.ts`, đang được `Home/BlogSection.tsx` dùng và có người khác
- * sửa dở, KHÔNG đụng theo yêu cầu phiên này — xem dev-notes.md).
+ * Card cho dữ liệu blog THẬT từ API — lưới danh sách, bài liên quan và section
+ * "Tin mới" ở trang chủ đều dùng card này.
  *
  * Dùng "stretched link" như `Product/ProductCard.tsx`: anchor phủ kín thẻ nằm
  * NGANG HÀNG (không lồng) với chip danh mục — chip cũng là link riêng

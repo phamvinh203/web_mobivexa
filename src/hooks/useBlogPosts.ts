@@ -5,8 +5,7 @@ import type { BlogPostListQuery } from '../services/Blog/BlogTypes'
 /**
  * Danh sách bài viết công khai — dùng chung cho `/tin-tuc` (không filter),
  * `/tin-tuc/danh-muc/:slug` (`category`), `/tin-tuc/tag/:slug` (`tag`), và
- * `BlogSection` ở trang chủ (`limit: 3`, chưa nối vì `BlogSection.tsx` đang có
- * người khác sửa dở — xem dev-notes.md).
+ * `BlogSection` ở trang chủ (`limit: 3`).
  *
  * `enabled` để `BlogListPage` tắt hẳn query này khi đang ở chế độ tìm kiếm
  * (`useBlogSearch` đảm nhận) mà vẫn gọi hook đúng thứ tự (rules of hooks).
