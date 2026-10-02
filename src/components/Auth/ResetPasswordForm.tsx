@@ -33,14 +33,14 @@ export default function ResetPasswordForm({ onSubmit }: ResetPasswordFormProps) 
         label="Mật khẩu mới"
         fullWidth
         autoFocus
-        {...register('password', { validate: (v) => validatePassword(v) ?? true })}
+        {...register('password', { validate: validatePassword })}
         error={Boolean(errors.password)}
         helperText={errors.password?.message}
       />
       <PasswordField
         label="Nhập lại mật khẩu mới"
         fullWidth
-        {...register('confirmPassword', { validate: (v) => validateConfirmPassword(password, v) ?? true })}
+        {...register('confirmPassword', { validate: (v) => validateConfirmPassword(password, v) })}
         error={Boolean(errors.confirmPassword)}
         helperText={errors.confirmPassword?.message}
       />

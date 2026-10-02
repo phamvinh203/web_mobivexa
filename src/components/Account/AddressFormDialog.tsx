@@ -96,14 +96,14 @@ export default function AddressFormDialog({ open, address, onClose }: AddressFor
             label="Họ tên người nhận"
             fullWidth
             autoFocus
-            {...register('fullName', { validate: (v) => validateFullName(v) ?? true })}
+            {...register('fullName', { validate: validateFullName })}
             error={Boolean(errors.fullName)}
             helperText={errors.fullName?.message}
           />
           <TextField
             label="Số điện thoại"
             fullWidth
-            {...register('phone', { validate: (v) => validatePhone(v) ?? true })}
+            {...register('phone', { validate: validatePhone })}
             error={Boolean(errors.phone)}
             helperText={errors.phone?.message}
           />

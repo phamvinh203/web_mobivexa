@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import type { ChangeEvent } from 'react'
 import { useForm } from 'react-hook-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -8,8 +8,6 @@ import Typography from '@mui/material/Typography'
 import TextField from '@mui/material/TextField'
 import Button from '@mui/material/Button'
 import Avatar from '@mui/material/Avatar'
-import Skeleton from '@mui/material/Skeleton'
-import Alert from '@mui/material/Alert'
 import IconButton from '@mui/material/IconButton'
 import PhotoCameraRoundedIcon from '@mui/icons-material/PhotoCameraRounded'
 import { getProfile, updateProfile, uploadAvatar, userKeys } from '../../services/User/UserService'
@@ -18,6 +16,8 @@ import { useAuth } from '../../context/AuthContext'
 import { toastApiError } from '../../utils/apiError'
 import { ALLOWED_IMAGE_ACCEPT, validateImageFile } from '../../utils/imageUpload'
 import { validateFullName, validatePhone } from '../../utils/validators'
+import Loading from '../common/Loading'
+import QueryErrorAlert from '../common/QueryErrorAlert'
 import { BRAND } from '../../config/brand'
 
 interface ProfileFormValues {
@@ -39,14 +39,12 @@ export default function ProfileForm() {
   const {
     register,
     handleSubmit,
-    reset,
     formState: { errors, isDirty },
-  } = useForm<ProfileFormValues>({ defaultValues: { fullName: '', phone: '' } })
-
-  // Query trả về sau khi form đã mount -> nạp giá trị thật vào form
-  useEffect(() => {
-    if (user) reset({ fullName: user.fullName, phone: user.phone ?? '' })
-  }, [user, reset])
+  } = useForm<ProfileFormValues>({
+    defaultValues: { fullName: '', phone: '' },
+    // Query trả về sau khi form đã mount -> RHF tự nạp giá trị thật vào form
+    values: user && { fullName: user.fullName, phone: user.phone ?? '' },
+  })
 
   const profileMutation = useMutation({
     mutationFn: updateProfile,
@@ -94,34 +92,11 @@ export default function ProfileForm() {
   }
 
   if (isPending) {
-    return (
-      <Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 4 }}>
-          <Skeleton variant="circular" width={72} height={72} />
-          <Box sx={{ flex: 1, maxWidth: 260 }}>
-            <Skeleton width="60%" height={28} />
-            <Skeleton width="85%" />
-          </Box>
-        </Box>
-        <Skeleton variant="rounded" height={56} sx={{ maxWidth: 600, mb: 2.5 }} />
-        <Skeleton variant="rounded" height={56} sx={{ maxWidth: 600 }} />
-      </Box>
-    )
+    return <Loading label="Đang tải thông tin tài khoản..." />
   }
 
   if (isError || !user) {
-    return (
-      <Alert
-        severity="error"
-        action={
-          <Button color="inherit" size="small" onClick={() => refetch()}>
-            Thử lại
-          </Button>
-        }
-      >
-        Không tải được thông tin tài khoản.
-      </Alert>
-    )
+    return <QueryErrorAlert message="Không tải được thông tin tài khoản." onRetry={() => refetch()} />
   }
 
   return (
@@ -130,7 +105,7 @@ export default function ProfileForm() {
         <Box sx={{ position: 'relative' }}>
           <Avatar
             src={user.avatarUrl ?? undefined}
-            sx={{ width: 72, height: 72, bgcolor: BRAND.teal, fontSize: 28, fontWeight: 700 }}
+            sx={{ width: 72, height: 72, bgcolor: BRAND.teal, color: BRAND.ink, fontSize: 28, fontWeight: 700 }}
           >
             {user.fullName.charAt(0)}
           </Avatar>
@@ -173,14 +148,14 @@ export default function ProfileForm() {
         <TextField
           label="Họ và tên"
           fullWidth
-          {...register('fullName', { validate: (v) => validateFullName(v) ?? true })}
+          {...register('fullName', { validate: validateFullName })}
           error={Boolean(errors.fullName)}
           helperText={errors.fullName?.message}
         />
         <TextField
           label="Số điện thoại"
           fullWidth
-          {...register('phone', { validate: (v) => (v.trim() ? validatePhone(v) ?? true : true) })}
+          {...register('phone', { validate: (v) => (v.trim() ? validatePhone(v) : true) })}
           error={Boolean(errors.phone)}
           helperText={errors.phone?.message ?? 'Có thể bỏ trống'}
         />

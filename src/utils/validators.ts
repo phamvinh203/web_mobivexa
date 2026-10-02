@@ -1,10 +1,11 @@
 /**
  * Validator dùng chung cho react-hook-form.
  *
- * Quy ước: trả về CHUỖI LỖI khi sai, undefined khi hợp lệ. Nhờ vậy gắn vào RHF
- * gọn một dòng — RHF coi `true` là hợp lệ, chuỗi là message lỗi:
+ * Quy ước: trả về CHUỖI LỖI khi sai, undefined khi hợp lệ. RHF coi `undefined`
+ * (và `true`) là hợp lệ, chuỗi là message lỗi — nên validator một tham số cắm
+ * thẳng vào được:
  *
- *   {...register('email', { validate: (v) => validateEmail(v) ?? true })}
+ *   {...register('email', { validate: validateEmail })}
  *
  * Regex và ngưỡng bám sát validator của BE (auth.validator.ts, user.validator.ts)
  * để FE chặn trước, không để người dùng bấm submit rồi mới nhận 400.

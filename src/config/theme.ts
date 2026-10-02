@@ -3,7 +3,7 @@ import { BRAND } from './brand'
 
 export const theme = createTheme({
   palette: {
-    primary: { main: BRAND.teal, dark: BRAND.tealHover, contrastText: '#ffffff' },
+    primary: { main: BRAND.teal, dark: BRAND.tealHover, contrastText: BRAND.ink },
     error: { main: BRAND.danger },
     info: { main: BRAND.blue },
     warning: { main: BRAND.gold },

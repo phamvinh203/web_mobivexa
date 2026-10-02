@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react'
-import { Link as RouterLink } from 'react-router-dom'
 import Box from '@mui/material/Box'
-import Typography from '@mui/material/Typography'
-import Link from '@mui/material/Link'
+import SectionHeading from './SectionHeading'
 import ProductGrid from '../Product/ProductGrid'
 import type { ProductCardItem } from '../../services/Product/ProductTypes'
 
 interface ProductSectionProps {
   title: string
+  /** Chữ nhỏ màu xanh trên tiêu đề — trang chủ dùng, trang chi tiết thì không. */
+  eyebrow?: string
   subtitle?: string
   products: ProductCardItem[]
   isLoading?: boolean
@@ -26,6 +26,7 @@ interface ProductSectionProps {
  */
 export default function ProductSection({
   title,
+  eyebrow,
   subtitle,
   products,
   isLoading = false,
@@ -41,21 +42,7 @@ export default function ProductSection({
 
   return (
     <Box component="section" sx={{ py: 4 }}>
-      <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', mb: 2.5, gap: 2 }}>
-        <Box>
-          <Typography variant="h5" sx={{ fontWeight: 800 }}>
-            {title}
-          </Typography>
-          {subtitle && (
-            <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
-              {subtitle}
-            </Typography>
-          )}
-        </Box>
-        <Link component={RouterLink} to={viewAllTo} underline="hover" sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
-          Xem tất cả
-        </Link>
-      </Box>
+      <SectionHeading eyebrow={eyebrow} title={title} subtitle={subtitle} viewAllTo={viewAllTo} />
 
       {filters}
 

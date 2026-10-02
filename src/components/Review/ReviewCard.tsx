@@ -23,7 +23,7 @@ export default function ReviewCard({ review, onHelpful, helpfulPending }: Review
   return (
     <Box sx={{ py: 2.5, borderBottom: '1px solid', borderColor: 'divider' }}>
       <Box sx={{ display: 'flex', gap: 1.5 }}>
-        <Avatar src={review.user.avatarUrl ?? undefined} sx={{ width: 40, height: 40, bgcolor: BRAND.teal }}>
+        <Avatar src={review.user.avatarUrl ?? undefined} sx={{ width: 40, height: 40, bgcolor: BRAND.teal, color: BRAND.ink }}>
           {review.user.fullName.charAt(0)}
         </Avatar>
 

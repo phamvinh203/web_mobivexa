@@ -11,13 +11,13 @@ import FormControlLabel from '@mui/material/FormControlLabel'
 import Radio from '@mui/material/Radio'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
-import Skeleton from '@mui/material/Skeleton'
 import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded'
 import AccountBalanceRoundedIcon from '@mui/icons-material/AccountBalanceRounded'
 import CheckoutReviewRow from '../../components/Checkout/CheckoutReviewRow'
 import OrderSummaryCard from '../../components/Cart/OrderSummaryCard'
 import CouponField from '../../components/Coupon/CouponField'
-import QueryErrorAlert from '../../components/common/QueryErrorAlert'
+import ErrorPage from '../../components/common/Error'
+import Loading from '../../components/common/Loading'
 import { cartKeys } from '../../services/Cart/CartService'
 import { createOrder, orderKeys } from '../../services/Order/OrderService'
 import type { PaymentMethod } from '../../services/Order/OrderTypes'
@@ -27,6 +27,7 @@ import { useCart } from '../../hooks/useCart'
 import { useCouponPreview } from '../../hooks/useCoupons'
 import { couponKeys } from '../../services/Coupon/CouponService'
 import { toastApiError } from '../../utils/apiError'
+import { formatAddress } from '../../utils/format'
 import { BRAND } from '../../config/brand'
 
 /**
@@ -103,28 +104,17 @@ export default function CheckoutPage() {
   }
 
   if (cartPending || addressQuery.isPending) {
-    return (
-      <Container sx={{ py: 4 }}>
-        <Skeleton width={220} height={48} sx={{ mb: 3 }} />
-        <Box sx={{ display: 'flex', gap: 4, flexDirection: { xs: 'column', md: 'row' } }}>
-          <Skeleton variant="rounded" height={420} sx={{ flex: 2, width: '100%' }} />
-          <Skeleton variant="rounded" height={260} sx={{ flex: 1, width: '100%' }} />
-        </Box>
-      </Container>
-    )
+    return <Loading label="Đang chuẩn bị thanh toán..." />
   }
 
   if (cartError || addressQuery.isError) {
     return (
-      <Container sx={{ py: 4 }}>
-        <QueryErrorAlert
-          message="Không tải được thông tin thanh toán."
-          onRetry={() => {
-            refetch()
-            addressQuery.refetch()
-          }}
-        />
-      </Container>
+      <ErrorPage
+        onRetry={() => {
+          refetch()
+          addressQuery.refetch()
+        }}
+      />
     )
   }
 
@@ -183,11 +173,11 @@ export default function CheckoutPage() {
                             <Typography sx={{ fontWeight: 700 }}>{address.fullName}</Typography>
                             <Typography sx={{ color: 'text.secondary' }}>· {address.phone}</Typography>
                             {address.isDefault && (
-                              <Chip label="Mặc định" size="small" sx={{ bgcolor: BRAND.teal, color: '#fff', fontWeight: 700 }} />
+                              <Chip label="Mặc định" size="small" sx={{ bgcolor: BRAND.teal, color: BRAND.ink, fontWeight: 700 }} />
                             )}
                           </Box>
                           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                            {[address.streetDetail, address.ward, address.district, address.province].join(', ')}
+                            {formatAddress(address)}
                           </Typography>
                         </Box>
                       }
@@ -204,30 +194,30 @@ export default function CheckoutPage() {
               {PAYMENT_METHODS.map((value) => {
                 const Icon = PAYMENT_METHOD_ICON[value]
                 return (
-                <Box
-                  key={value}
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    border: '1px solid',
-                    borderColor: value === paymentMethod ? BRAND.teal : 'divider',
-                    borderRadius: 2,
-                    px: 1.5,
-                    mb: 1.5,
-                  }}
-                >
-                  <FormControlLabel
-                    value={value}
-                    control={<Radio />}
-                    sx={{ flex: 1, py: 0.5 }}
-                    label={
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <Icon sx={{ color: BRAND.teal, fontSize: 22 }} />
-                        <Typography>{PAYMENT_METHOD_LABEL[value]}</Typography>
-                      </Box>
-                    }
-                  />
-                </Box>
+                  <Box
+                    key={value}
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      border: '1px solid',
+                      borderColor: value === paymentMethod ? BRAND.teal : 'divider',
+                      borderRadius: 2,
+                      px: 1.5,
+                      mb: 1.5,
+                    }}
+                  >
+                    <FormControlLabel
+                      value={value}
+                      control={<Radio />}
+                      sx={{ flex: 1, py: 0.5 }}
+                      label={
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                          <Icon sx={{ color: BRAND.teal, fontSize: 22 }} />
+                          <Typography>{PAYMENT_METHOD_LABEL[value]}</Typography>
+                        </Box>
+                      }
+                    />
+                  </Box>
                 )
               })}
             </RadioGroup>

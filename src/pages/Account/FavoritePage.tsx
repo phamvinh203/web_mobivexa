@@ -3,6 +3,7 @@ import Typography from '@mui/material/Typography'
 import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded'
 import AccountLayout from '../../components/Account/AccountLayout'
 import ProductGrid from '../../components/Product/ProductGrid'
+import Loading from '../../components/common/Loading'
 import PaginationBar from '../../components/common/PaginationBar'
 import { usePageParam } from '../../hooks/usePageParam'
 import { favoriteKeys, getFavorites } from '../../services/Favorite/FavoriteService'
@@ -23,19 +24,25 @@ export default function FavoritePage() {
   const favorites = data?.favorites ?? []
   const pagination = data?.pagination
 
+  if (isPending) {
+    return (
+      <AccountLayout title="Sản phẩm yêu thích" description="Những sản phẩm bạn đã lưu lại để xem sau.">
+        <Loading label="Đang tải danh sách yêu thích..." />
+      </AccountLayout>
+    )
+  }
+
   return (
     <AccountLayout title="Sản phẩm yêu thích" description="Những sản phẩm bạn đã lưu lại để xem sau.">
       {pagination && pagination.total > 0 && (
         <Typography sx={{ fontWeight: 800, mb: 1.5 }}>Đã lưu ({pagination.total})</Typography>
       )}
 
-      {/* ProductGrid tự lo cả ba trạng thái tải/lỗi/rỗng — chỉ đổi lời khối trống */}
+      {/* isPending đã chốt ở trên — ProductGrid chỉ còn tự lo trạng thái lỗi/rỗng */}
       <ProductGrid
         products={favorites.map((favorite) => favorite.product)}
-        isLoading={isPending}
         isError={isError}
         onRetry={refetch}
-        skeletonCount={PAGE_SIZE}
         emptyIcon={FavoriteBorderRoundedIcon}
         emptyTitle="Chưa có sản phẩm yêu thích"
         emptyDescription="Bấm biểu tượng trái tim trên sản phẩm để lưu lại xem sau."

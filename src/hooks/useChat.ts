@@ -1,30 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
-import { getMessages, sendMessage } from '../services/Chat/ChatService'
-import type { ChatProductCard, ChatRole } from '../services/Chat/ChatTypes'
-import { clearChatSession, readChatSession, writeChatSession } from '../services/Chat/chatStorage'
+import {
+  ChatStreamError,
+  sendMessageStream,
+  type ChatStreamProduct,
+  type ChatStreamEvent,
+} from '../services/chat.api'
+import {
+  clearChatState,
+  readChatState,
+  writeChatState,
+  type StoredChatMessage,
+} from '../services/Chat/chatStorage'
 import { useAuth } from '../context/AuthContext'
-import { getApiErrorMessage, getApiErrorStatus } from '../utils/apiError'
 
-/**
- * Một bong bóng trong khung chat. Gộp cả tin khôi phục từ BE, tin vừa gõ và
- * thông báo lỗi vào MỘT kiểu: khung chat chỉ có một danh sách để render, không
- * phải ghép ba nguồn theo thứ tự thời gian.
- */
+/** Một bong bóng trong khung chat: tin user, tin bot (đang stream/hoàn chỉnh) và bong bóng lỗi. */
 export interface ChatEntry {
   id: string
-  role: ChatRole
+  role: 'USER' | 'MODEL'
   content: string
-  /** Chỉ tin của bot và chỉ ở lượt vừa nhận — lịch sử cũ không có (xem ChatTypes). */
-  products?: ChatProductCard[]
-  /** Bot không trả lời được (429/503/mất mạng). Hiện khác và cho bấm gửi lại. */
+  /** Card sản phẩm bot trả kèm (event `products`). */
+  products?: ChatStreamProduct[]
+  /** Bot không trả lời được (429/503/mất mạng/event error). Hiện khác và có nút "Thử lại". */
   isError?: boolean
+  /** Lượt này đang nhận delta — bubble hiện con trỏ nhấp nháy. */
+  isStreaming?: boolean
 }
 
-/**
- * id cục bộ cho bong bóng. Không dùng id của BE vì tin lạc quan (vừa gõ xong)
- * chưa có id nào cả, mà React thì cần key ngay lúc đó.
- */
+/** id cục bộ cho bong bóng — tin lạc quan chưa có id nào từ BE mà React cần key ngay. */
 let entryCounter = 0
 function nextEntryId(): string {
   entryCounter += 1
@@ -34,14 +36,33 @@ function nextEntryId(): string {
 const NETWORK_ERROR =
   'Không gửi được tin nhắn. Bạn kiểm tra kết nối mạng rồi thử lại giúp mình nhé.'
 
-export interface UseChatResult {
+/** BE ghim 429 = rate limit, FE đếm ngược 60s (hợp đồng, không đọc Retry-After). */
+const RATE_LIMIT_SECONDS = 60
+
+function toStoredMessages(entries: ChatEntry[]): StoredChatMessage[] {
+  return entries
+    .filter((entry) => !entry.isError && !entry.isStreaming)
+    .map((entry) => ({
+      role: entry.role,
+      content: entry.content,
+      ...(entry.products && entry.products.length > 0 ? { products: entry.products } : {}),
+    }))
+}
+
+interface UseChatResult {
   isOpen: boolean
   open: () => void
   close: () => void
   entries: ChatEntry[]
-  /** Đang tải lịch sử của phiên cũ, chỉ xảy ra ở lần mở khung đầu tiên. */
-  isRestoring: boolean
   isSending: boolean
+  /** Số giây còn lại của hình phạt 429; 0 là chat bình thường. */
+  rateLimitSeconds: number
+  /** BE trả 503 (chatbot tắt) — widget tự ẩn, hết phiên trình duyệt mới thử lại. */
+  isChatbotDisabled: boolean
+  /** Lỗi phiên (session hết hạn/không tìm thấy) — hiện banner "Bắt đầu chat mới". */
+  isSessionEnded: boolean
+  /** Bot trả lời khi khung đang đóng — FAB hiện chấm chưa đọc tới khi mở ra. */
+  hasUnread: boolean
   send: (message: string) => void
   /** Gửi lại đúng câu vừa hỏng, không bắt khách gõ lại. */
   retry: () => void
@@ -52,40 +73,60 @@ export interface UseChatResult {
  * Toàn bộ trạng thái của khung chat. Gọi ĐÚNG MỘT LẦN ở ChatWidget — widget
  * mount ở App nên nó sống xuyên mọi lần đổi trang, hội thoại không bị reset.
  *
- * Danh sách tin nhắn cố tình nằm ở useState chứ không phải cache của TanStack:
- * đây là dòng chảy chỉ-thêm-vào của phiên đang mở, không phải tài nguyên đọc đi
- * đọc lại. Để trong cache thì mỗi lần refetch (focus lại tab) sẽ trả về bản
- * KHÔNG có card sản phẩm và ghi đè lên bản đang hiện.
+ * Danh sách tin nhắn nằm ở useState (không phải cache TanStack): đây là dòng
+ * chảy chỉ-thêm-vào của phiên đang mở, và mỗi delta là một lần đổi nội dung —
+ * không tài nguyên nào để "refetch". Bền bỉ qua F5 bằng chatStorage (hợp đồng
+ * SSE mới không có endpoint đọc lịch sử).
  */
 export function useChat(): UseChatResult {
   const { user } = useAuth()
   const ownerId = user?.id ?? null
 
   const [isOpen, setIsOpen] = useState(false)
-  const [entries, setEntries] = useState<ChatEntry[]>([])
-  const [sessionId, setSessionId] = useState<string | null>(() => readChatSession(ownerId))
-  const [isRestoring, setIsRestoring] = useState(false)
+  const [isSending, setIsSending] = useState(false)
+  // Đọc storage ĐÚNG MỘT LẦN lúc mount làm hạt giống cho cả entries lẫn sessionId.
+  const [initialState] = useState(() => readChatState(ownerId))
+  const [entries, setEntries] = useState<ChatEntry[]>(() =>
+    (initialState?.messages ?? []).map((message) => ({
+      id: nextEntryId(),
+      role: message.role,
+      content: message.content,
+      ...(message.products ? { products: message.products } : {}),
+    })),
+  )
+  /** Số giây còn lại của hình phạt 429; 0 = chat bình thường. */
+  const [rateLimitSeconds, setRateLimitSeconds] = useState(0)
+  const [isChatbotDisabled, setIsChatbotDisabled] = useState(false)
+  const [isSessionEnded, setIsSessionEnded] = useState(false)
+  const [hasUnread, setHasUnread] = useState(false)
 
-  /** Đã thử khôi phục lịch sử chưa — mở/đóng khung nhiều lần vẫn chỉ gọi một GET. */
-  const restoredRef = useRef(false)
-  /** Câu hỏi gần nhất đã gửi, để nút "Gửi lại" không cần khách gõ lại. */
+  /** Ref chứ không phải state: không UI nào hiển thị sessionId, và callback stream cần giá trị mới nhất. */
+  const sessionIdRef = useRef(initialState?.sessionId ?? null)
+  const isOpenRef = useRef(isOpen)
+  const abortRef = useRef<AbortController | null>(null)
+  /** Câu gần nhất đã gửi — nút "Thử lại" không bắt khách gõ lại. */
   const lastSentRef = useRef<string | null>(null)
 
+  // Đồng bộ qua effect (không phải lúc render) — delta chỉ về sau khi render kịp commit nên không lệch.
+  useEffect(() => {
+    isOpenRef.current = isOpen
+  }, [isOpen])
+
   const startNewConversation = useCallback(() => {
-    clearChatSession()
-    setSessionId(null)
+    abortRef.current?.abort()
+    abortRef.current = null
+    clearChatState()
+    sessionIdRef.current = null
     setEntries([])
+    setIsSessionEnded(false)
+    setIsSending(false)
     lastSentRef.current = null
-    // Phiên mới thì không còn gì ở BE để tải về nữa.
-    restoredRef.current = true
   }, [])
 
   /**
-   * Đăng xuất hoặc đổi tài khoản thì xoá sạch khung chat: máy dùng chung mà vẫn
-   * thấy hội thoại của người trước là rò rỉ lịch sử mua sắm.
-   *
-   * Khách vãng lai ĐĂNG NHẬP giữa chừng thì giữ nguyên — BE sẽ gắn phiên đó vào
-   * tài khoản ở lượt gửi kế tiếp (chat.service.ts), nên mạch hội thoại liền lạc.
+   * Đăng xuất hoặc ĐỔI tài khoản thì xoá sạch khung chat: máy dùng chung mà vẫn
+   * thấy hội thoại của người trước là rò rỉ lịch sử mua sắm. Khách đăng nhập
+   * giữa chừng thì giữ nguyên — BE sẽ gắn phiên vào tài khoản ở lượt gửi kế tiếp.
    */
   const previousOwnerRef = useRef(ownerId)
   useEffect(() => {
@@ -99,124 +140,193 @@ export function useChat(): UseChatResult {
   }, [ownerId, startNewConversation])
 
   /**
-   * Nạp lại hội thoại của phiên cũ. Chỉ chạy khi khung được mở lần đầu chứ
-   * không phải lúc app khởi động: đa số khách không bao giờ mở chat, đừng bắt
-   * họ trả tiền một request cho tính năng không dùng.
+   * Ghi storage ở thời điểm hội thoại ỔN ĐỊNH (không bubble lỗi, không đang
+   * stream) — tránh viết localStorage hàng chục lần mỗi giây trong lúc delta
+   * đổ về, và không lưu vĩnh viễn bong bóng lỗi tạm thời.
    */
-  const restore = useCallback(async () => {
-    if (restoredRef.current) return
+  useEffect(() => {
+    if (entries.length === 0) return
+    if (isSessionEnded) return // phiên chết không được hồi sinh trong storage
+    if (entries.some((entry) => entry.isStreaming || entry.isError)) return
+    writeChatState({ sessionId: sessionIdRef.current, messages: toStoredMessages(entries) }, ownerId)
+  }, [entries, isSessionEnded, ownerId])
 
-    /**
-     * Chưa có phiên nào thì không có gì ở BE để tải — và vẫn phải đánh dấu đã
-     * xong. Phiên sinh ra SAU lần mở này là do chính màn hình này tạo, bản trong
-     * state mới là bản đầy đủ (có cả card sản phẩm); đóng rồi mở lại mà tải đè
-     * lịch sử text-only lên là tự tay xoá mất những card vừa hiện.
-     */
-    if (!sessionId) {
-      restoredRef.current = true
-      return
-    }
+  const isRateLimited = rateLimitSeconds > 0
 
-    setIsRestoring(true)
+  /**
+   * Đếm ngược hình phạt 429. setInterval chạy trong effect (hệ thống ngoài), còn
+   * giảm số giây là setState trong callback của interval — đúng luật hooks.
+   */
+  useEffect(() => {
+    if (!isRateLimited) return
 
-    try {
-      const data = await getMessages(sessionId)
-      setEntries(
-        data.messages.map((message) => ({
-          id: message.id,
-          role: message.role,
-          content: message.content,
-        })),
-      )
-      restoredRef.current = true
-    } catch (err) {
-      if (getApiErrorStatus(err) === 404) {
-        // Phiên đã bị xoá hoặc là của tài khoản khác — quên id, lượt gửi sau sẽ
-        // tự mở phiên mới. Không báo lỗi cho khách: với họ chat vẫn chạy.
-        startNewConversation()
+    const timer = window.setInterval(() => {
+      setRateLimitSeconds((seconds) => Math.max(0, seconds - 1))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [isRateLimited])
+
+  /**
+   * Lỗi phiên: bot không thể tiếp tục với sessionId hiện tại. Xoá phiên (storage
+   * lẫn ref) để lượt gửi SAU mở phiên mới; các lượt ĐANG có thì khoá input,
+   * khách phải bấm "Bắt đầu chat mới" — không cho gửi vào phiên đã chết.
+   *
+   * Hợp đồng không ghim tên code, nên nhận diện theo họ "SESSION..." từ BE.
+   */
+  const handleSessionError = useCallback((botEntryId: string) => {
+    abortRef.current = null
+    sessionIdRef.current = null
+    clearChatState()
+    setIsSessionEnded(true)
+    setIsSending(false)
+    setEntries((current) => current.filter((entry) => entry.id !== botEntryId))
+  }, [])
+
+  /** Lỗi thường: giữ bubble lỗi đúng chỗ bot đang trả lời, kèm nút "Thử lại". */
+  const handleStreamFailure = useCallback((botEntryId: string, message: string) => {
+    abortRef.current = null
+    setIsSending(false)
+    setEntries((current) =>
+      current.map((entry) =>
+        entry.id === botEntryId ? { ...entry, isStreaming: false, isError: true, content: message } : entry,
+      ),
+    )
+  }, [])
+
+  const runStream = useCallback(
+    (message: string, botEntryId: string) => {
+      const controller = new AbortController()
+      abortRef.current = controller
+
+      const patchBot = (patch: (entry: ChatEntry) => ChatEntry) => {
+        setEntries((current) => current.map((entry) => (entry.id === botEntryId ? patch(entry) : entry)))
       }
-      // Lỗi mạng thì KHÔNG đánh dấu đã khôi phục: mở lại khung là thử lần nữa.
-    } finally {
-      setIsRestoring(false)
-    }
-  }, [sessionId, startNewConversation])
 
-  const open = useCallback(() => {
-    setIsOpen(true)
-    void restore()
-  }, [restore])
+      // Khung đang đóng mà bot trả lời → chấm chưa đọc trên nút tròn.
+      const markUnreadIfClosed = () => {
+        if (!isOpenRef.current) setHasUnread(true)
+      }
 
-  const close = useCallback(() => setIsOpen(false), [])
+      const applyEvent = (event: ChatStreamEvent) => {
+        switch (event.type) {
+          case 'session':
+            sessionIdRef.current = event.sessionId
+            break
+          case 'delta':
+            patchBot((entry) => ({ ...entry, content: entry.content + event.text }))
+            markUnreadIfClosed()
+            break
+          case 'products':
+            patchBot((entry) => ({ ...entry, products: event.items }))
+            markUnreadIfClosed()
+            break
+          case 'done':
+            if (event.sessionId) sessionIdRef.current = event.sessionId
+            patchBot((entry) => ({ ...entry, isStreaming: false }))
+            setIsSending(false)
+            abortRef.current = null
+            break
+          case 'error':
+            if (/SESSION/i.test(event.code)) {
+              handleSessionError(botEntryId)
+            } else {
+              handleStreamFailure(botEntryId, event.message)
+            }
+            break
+        }
+      }
 
-  const mutation = useMutation({
-    // sessionId rỗng ở lượt đầu là CỐ Ý: BE tự tạo phiên và trả id về, đỡ một
-    // request POST /chat/sessions cùng một suất trong hạn mức 15 lượt/phút.
-    mutationFn: (message: string) => sendMessage({ sessionId: sessionId ?? undefined, message }),
+      void (async () => {
+        setIsSending(true)
+        try {
+          await sendMessageStream({
+            sessionId: sessionIdRef.current ?? undefined,
+            message,
+            signal: controller.signal,
+            onEvent: applyEvent,
+          })
+        } catch (err) {
+          // Khách bấm "Bắt đầu chat mới" giữa lúc stream — không phải lỗi hiển thị.
+          if (err instanceof DOMException && err.name === 'AbortError') return
 
-    onSuccess: (data) => {
-      setSessionId(data.sessionId)
-      // Ghi mỗi lần thành công chứ không chỉ lần đầu: khách đăng nhập giữa
-      // chừng thì đây là lúc phiên đổi chủ từ null sang tài khoản của họ.
-      writeChatSession(data.sessionId, ownerId)
+          if (err instanceof ChatStreamError) {
+            if (err.status === 429) {
+              setRateLimitSeconds(RATE_LIMIT_SECONDS)
+              handleStreamFailure(botEntryId, err.message)
+              return
+            }
+            if (err.status === 503) {
+              // Chatbot tắt — ChatWidget tự ẩn. Không bubble lỗi vì cả widget đã biến mất.
+              setIsChatbotDisabled(true)
+              setIsSending(false)
+              return
+            }
+            if (err.status === 404 || err.status === 410) {
+              // Phiên đã bị xoá/hết hạn trước cả khi stream kịp chạy.
+              handleSessionError(botEntryId)
+              return
+            }
+            handleStreamFailure(botEntryId, err.message || NETWORK_ERROR)
+            return
+          }
 
-      setEntries((current) => [
-        ...current,
-        { id: nextEntryId(), role: 'MODEL', content: data.reply, products: data.products },
-      ])
+          handleStreamFailure(botEntryId, NETWORK_ERROR)
+        }
+      })()
     },
-
-    onError: (err) => {
-      // Toast là sai chỗ: khung chat đang mở ngay trước mặt, lỗi phải nằm đúng
-      // trong mạch hội thoại kèm nút gửi lại. 429 và 503 đều có message tiếng
-      // Việt sẵn sàng để hiện.
-      setEntries((current) => [
-        ...current,
-        {
-          id: nextEntryId(),
-          role: 'MODEL',
-          content: getApiErrorMessage(err, NETWORK_ERROR),
-          isError: true,
-        },
-      ])
-    },
-  })
+    [handleSessionError, handleStreamFailure],
+  )
 
   const send = useCallback(
     (raw: string) => {
       const message = raw.trim()
-      // Chặn gửi khi đang chờ trả lời: lượt đầu chưa có sessionId, hai request
-      // song song sẽ tạo hai phiên rời nhau và mất sạch ngữ cảnh.
-      if (message === '' || mutation.isPending) return
+      // Chặn gửi khi đang chờ/trong hạn mức/bản lỗi phiên: lượt chồng lượt chỉ
+      // tạo thêm bubble lỗi và mất thêm một suất rate limit.
+      if (message === '' || isSending || isRateLimited || isSessionEnded || isChatbotDisabled) return
 
       lastSentRef.current = message
+      const botEntryId = nextEntryId()
       setEntries((current) => [
-        // Dọn bong bóng lỗi cũ: khách đã hỏi tiếp thì lời than "thử lại sau"
-        // không còn nghĩa gì.
+        // Dọn bong bóng lỗi cũ: khách hỏi tiếp thì lời than cũ không còn nghĩa.
         ...current.filter((entry) => !entry.isError),
         { id: nextEntryId(), role: 'USER', content: message },
+        { id: botEntryId, role: 'MODEL', content: '', isStreaming: true },
       ])
-      mutation.mutate(message)
+      runStream(message, botEntryId)
     },
-    [mutation],
+    [isSending, isRateLimited, isSessionEnded, isChatbotDisabled, runStream],
   )
 
   const retry = useCallback(() => {
     const message = lastSentRef.current
-    if (!message || mutation.isPending) return
+    if (!message || isSending || isRateLimited || isSessionEnded) return
 
-    // Câu hỏi của khách vẫn còn trong danh sách, chỉ bỏ bong bóng lỗi rồi gửi
-    // lại — không thêm bản sao câu hỏi.
-    setEntries((current) => current.filter((entry) => !entry.isError))
-    mutation.mutate(message)
-  }, [mutation])
+    // Câu hỏi của khách vẫn còn, chỉ bỏ bubble lỗi rồi gửi lại — không thêm bản sao.
+    const botEntryId = nextEntryId()
+    setEntries((current) => [
+      ...current.filter((entry) => !entry.isError),
+      { id: botEntryId, role: 'MODEL', content: '', isStreaming: true },
+    ])
+    runStream(message, botEntryId)
+  }, [isSending, isRateLimited, isSessionEnded, runStream])
+
+  const open = useCallback(() => {
+    setIsOpen(true)
+    setHasUnread(false)
+  }, [])
+
+  const close = useCallback(() => setIsOpen(false), [])
 
   return {
     isOpen,
     open,
     close,
     entries,
-    isRestoring,
-    isSending: mutation.isPending,
+    isSending,
+    rateLimitSeconds,
+    isChatbotDisabled,
+    isSessionEnded,
+    hasUnread,
     send,
     retry,
     startNewConversation,

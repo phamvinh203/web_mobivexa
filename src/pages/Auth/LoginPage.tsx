@@ -63,14 +63,14 @@ export default function LoginPage() {
           label="Email"
           fullWidth
           autoFocus
-          {...register('email', { validate: (v) => validateEmail(v) ?? true })}
+          {...register('email', { validate: validateEmail })}
           error={Boolean(errors.email)}
           helperText={errors.email?.message}
         />
         <PasswordField
           label="Mật khẩu"
           fullWidth
-          {...register('password', { validate: (v) => validateLoginPassword(v) ?? true })}
+          {...register('password', { validate: validateLoginPassword })}
           error={Boolean(errors.password)}
           helperText={errors.password?.message}
         />

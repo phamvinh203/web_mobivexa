@@ -39,7 +39,7 @@ export default function VerifyOtpForm({ email, onSubmit, onResend }: VerifyOtpFo
         fullWidth
         autoFocus
         slotProps={{ htmlInput: { maxLength: 6, inputMode: 'numeric' } }}
-        {...register('otp', { validate: (v) => validateOtp(v) ?? true })}
+        {...register('otp', { validate: validateOtp })}
         error={Boolean(errors.otp)}
         helperText={errors.otp?.message}
       />

@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import Box from '@mui/material/Box'
 import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
@@ -7,6 +7,7 @@ import IconButton from '@mui/material/IconButton'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import ProductThumb from '../common/ProductThumb'
 import { COMPARE_PATH, useCompare } from '../../context/CompareContext'
+import { useCompareBarVisible } from '../../hooks/useCompareBarVisible'
 
 const THUMB_SIZE = 44
 
@@ -19,10 +20,10 @@ const THUMB_SIZE = 44
  */
 export default function CompareBar() {
   const navigate = useNavigate()
-  const { pathname } = useLocation()
   const { items, removeFromCompare, clearCompare } = useCompare()
+  const visible = useCompareBarVisible()
 
-  if (items.length === 0 || pathname === COMPARE_PATH) return null
+  if (!visible) return null
 
   // Một sản phẩm thì chưa có gì để so — nút chờ tới khi đủ cặp.
   const canCompare = items.length >= 2

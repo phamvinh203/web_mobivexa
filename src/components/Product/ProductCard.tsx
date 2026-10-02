@@ -18,6 +18,7 @@ import {
 import { useAddToCart } from '../../hooks/useCart'
 import { formatVND } from '../../utils/format'
 import { BRAND } from '../../config/brand'
+import { productPath } from '../../config/routes'
 
 /** Ô ảnh rộng ~200px; xin Cloudinary bản 400px cho màn hình retina. */
 const THUMB_WIDTH = 400
@@ -65,7 +66,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       }}
     >
       <RouterLink
-        to={`/san-pham/${product.slug}`}
+        to={productPath(product.slug)}
         aria-label={product.name}
         style={{ position: 'absolute', inset: 0, zIndex: 1 }}
       />
@@ -90,7 +91,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             <Chip label={`-${price.discountPercent}%`} size="small" color="error" sx={{ fontWeight: 700 }} />
           )}
           {product.isFeatured && (
-            <Chip label="Nổi bật" size="small" sx={{ fontWeight: 700, bgcolor: BRAND.teal, color: '#fff' }} />
+            <Chip label="Nổi bật" size="small" sx={{ fontWeight: 700, bgcolor: BRAND.teal, color: BRAND.ink }} />
           )}
         </Box>
 

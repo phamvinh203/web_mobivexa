@@ -50,6 +50,14 @@ export async function getProductBySlug(slug: string): Promise<ProductDetailRespo
   return data
 }
 
+/** Options cho mọi nơi cần danh sách sản phẩm — key và hàm gọi luôn đi cùng nhau. */
+export function productListQuery(query: ProductListQuery = {}) {
+  return {
+    queryKey: productKeys.list(query),
+    queryFn: () => getProducts(query),
+  }
+}
+
 /**
  * Options dùng chung cho mọi nơi cần chi tiết sản phẩm (trang chi tiết,
  * useQueries của trang so sánh).

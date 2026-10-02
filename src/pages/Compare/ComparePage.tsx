@@ -21,6 +21,7 @@ import { buildCompareRows } from '../../services/Product/compareRows'
 import type { ProductDetail } from '../../services/Product/ProductTypes'
 import { formatVND } from '../../utils/format'
 import { BRAND } from '../../config/brand'
+import { productPath } from '../../config/routes'
 
 /** Cột nhãn bên trái đủ rộng cho "Kích thước màn hình" mà không xuống dòng. */
 const LABEL_WIDTH = 160
@@ -219,7 +220,7 @@ function CompareProductCell({ product, onRemove }: CompareProductCellProps) {
 
       <Typography
         component={RouterLink}
-        to={`/san-pham/${product.slug}`}
+        to={productPath(product.slug)}
         variant="body2"
         sx={{
           fontWeight: 700,

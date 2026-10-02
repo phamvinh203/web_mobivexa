@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import Box from '@mui/material/Box'
-import Skeleton from '@mui/material/Skeleton'
 import LocalOfferRoundedIcon from '@mui/icons-material/LocalOfferRounded'
 import CouponCard from './CouponCard'
 import EmptyState from '../common/EmptyState'
+import Loading from '../common/Loading'
 import QueryErrorAlert from '../common/QueryErrorAlert'
 import { useMyCoupons } from '../../hooks/useCoupons'
 import type { CustomerCoupon } from '../../services/Coupon/CouponTypes'
@@ -28,14 +28,9 @@ export default function CouponList({ highlightedCode, renderAction }: CouponList
     return <QueryErrorAlert message="Không tải được danh sách mã giảm giá." onRetry={refetch} />
   }
 
+  // minHeight 240 thay vì 40vh mặc định — CouponList cũng nằm trong CouponPickerDialog ở trang thanh toán
   if (isPending) {
-    return (
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} variant="rounded" height={88} />
-        ))}
-      </Box>
-    )
+    return <Loading minHeight={240} label="Đang tải mã giảm giá..." />
   }
 
   if (data.coupons.length === 0) {
